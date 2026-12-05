@@ -8,4 +8,10 @@ export default defineConfig({
     apply: 'serve',
   },
   plugins: [react()],
+  server: {
+    // Send API calls to the FastAPI backend, so the session cookie stays same-origin.
+    proxy: {
+      '/api': 'http://localhost:8000',
+    },
+  },
 })

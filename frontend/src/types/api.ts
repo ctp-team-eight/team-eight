@@ -1,0 +1,96 @@
+// Shapes returned by the backend. The live spec is at http://localhost:8000/docs.
+
+export interface Page<T> {
+   items: T[];
+   total: number;
+   limit: number;
+   offset: number;
+}
+
+export interface Profile {
+   email: string;
+   first_name: string;
+   last_name: string;
+   birth_date: string;
+   sex: string;
+   zip: string;
+}
+
+export interface Observation {
+   code: string;
+   display_name: string;
+   value: number;
+   unit: string;
+   effective_date: string;
+}
+
+export interface ObservationType {
+   code: string;
+   display_name: string;
+   unit: string;
+   n_readings: number;
+   latest_value: number;
+   latest_date: string;
+}
+
+export interface Encounter {
+   encounter_date: string;
+   encounter_type: string;
+   reason: string;
+   provider_name: string;
+}
+
+export interface AccessLogEntry {
+   accessed_at: string;
+   actor: string;
+   resource: string;
+}
+
+export interface Exposure {
+   status: "ok" | "insufficient_data";
+   code: string;
+   display_name: string;
+   unit: string;
+   method: "trapezoid";
+   from_date: string | null;
+   to_date: string | null;
+   n_points: number;
+   duration_years: number | null;
+   cumulative: number | null;
+   cumulative_unit: string;
+   time_weighted_average: number | null;
+   simple_average: number | null;
+}
+
+export interface YearlyAverages {
+   status: "ok" | "insufficient_data";
+   code: string;
+   display_name: string;
+   unit: string;
+   years: { year: number; time_weighted_average: number; n_readings: number }[];
+}
+
+export interface Specialty {
+   id: string;
+   name: string;
+}
+
+export interface Insurance {
+   name: string;
+   status: "accepts" | "may_accept" | "in_network";
+   source: "cms" | "demo";
+}
+
+export interface Provider {
+   npi: string;
+   name: string;
+   credential: string;
+   specialty: Specialty;
+   address: string;
+   city: string;
+   state: string;
+   zip: string;
+   phone: string;
+   distance_miles: number | null;
+   insurance: Insurance[];
+}

@@ -20,7 +20,7 @@ const AuthProvider = ({ children }: AuthProviderProps) => {
       async function restoreSession() {
          try {
             // authenticate users
-            await axios.get("/auth/me", { signal: controller.signal });
+            await axios.get("/me", { signal: controller.signal });
             setIsAuthenticated(true);
          } catch (error) {
             // error handling
