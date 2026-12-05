@@ -1,0 +1,158 @@
+"""Everything under /me. The patient always comes from the session (current_patient),
+never from the URL or the request body."""
+
+import json
+import sqlite3
+from datetime import date
+
+from fastapi import APIRouter, Depends, Query, Response
+
+from ..core import config
+from ..core.db import get_db
+from ..core.deps import CurrentPatient, current_patient
+from ..schemas.models import (
+    AccessLogEntry, Encounter, Exposure, Observation, ObservationType, Page, Profile, YearlyAverages,
+)
+from ..services import access_log, analytics
+
+router = APIRouter(prefix="/me", tags=["me"])
+
+
+def load_profile(db: sqlite3.Connection, patient_id: str, email: str) -> dict:
+    row = db.execute(
+        "SELECT first_name, last_name, birth_date, sex, zip FROM patients WHERE id = ?",
+        (patient_id,),
+    ).fetchone()
+    return {"email": email, **dict(row)}
+
+
+@router.get("", response_model=Profile)
+def get_me(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection = Depends(get_db)):
+    access_log.record(db, me.patient_id, "profile")
+    return load_profile(db, me.patient_id, me.email)
+
+
+@router.delete("", status_code=204)
+def delete_me(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection = Depends(get_db)):
+    # Removes the login and its history. The synthetic records stay, unclaimed.
+    db.execute("DELETE FROM access_log WHERE patient_id = ?", (me.patient_id,))
+    db.execute("DELETE FROM users WHERE id = ?", (me.user_id,))
+    resp = Response(status_code=204)
+    resp.delete_cookie(config.SESSION_COOKIE, path="/")
+    return resp
+
+
+@router.get("/observation-types", response_model=list[ObservationType])
+def observation_types(me: CurrentPatient = Depends(current_patient),
+                      db: sqlite3.Connection = Depends(get_db)):
+    rows = db.execute(
+        """SELECT o.code, o.display_name, o.unit, COUNT(*) AS n_readings,
+                  (SELECT value FROM observations l WHERE l.patient_id = o.patient_id
+                     AND l.code = o.code ORDER BY effective_date DESC LIMIT 1) AS latest_value,
+                  MAX(o.effective_date) AS latest_date
+           FROM observations o WHERE o.patient_id = ?
+           GROUP BY o.code ORDER BY o.display_name""",
+        (me.patient_id,),
+    ).fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.get("/observations", response_model=Page[Observation])
+def observations(
+    code: str | None = None,
+    from_date: date | None = None,
+    to_date: date | None = None,
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    me: CurrentPatient = Depends(current_patient),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    where, args = "patient_id = ?", [me.patient_id]
+    if code:
+        where += " AND code = ?"
+        args.append(code)
+    if from_date:
+        where += " AND effective_date >= ?"
+        args.append(from_date.isoformat())
+    if to_date:
+        where += " AND effective_date <= ?"
+        args.append(to_date.isoformat())
+    total = db.execute(f"SELECT COUNT(*) FROM observations WHERE {where}", args).fetchone()[0]
+    rows = db.execute(
+        f"""SELECT code, display_name, value, unit, effective_date FROM observations
+            WHERE {where} ORDER BY effective_date LIMIT ? OFFSET ?""",
+        [*args, limit, offset],
+    ).fetchall()
+    access_log.record(db, me.patient_id, f"observations{f' ({code})' if code else ''}")
+    return {"items": [dict(r) for r in rows], "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/encounters", response_model=Page[Encounter])
+def encounters(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    me: CurrentPatient = Depends(current_patient),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    total = db.execute("SELECT COUNT(*) FROM encounters WHERE patient_id = ?",
+                       (me.patient_id,)).fetchone()[0]
+    rows = db.execute(
+        """SELECT encounter_date, encounter_type, reason, provider_name FROM encounters
+           WHERE patient_id = ? ORDER BY encounter_date DESC LIMIT ? OFFSET ?""",
+        (me.patient_id, limit, offset),
+    ).fetchall()
+    access_log.record(db, me.patient_id, "encounters")
+    return {"items": [dict(r) for r in rows], "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/analytics/exposure", response_model=Exposure)
+def exposure(code: str, me: CurrentPatient = Depends(current_patient),
+             db: sqlite3.Connection = Depends(get_db)):
+    result = analytics.exposure(db, me.patient_id, code)
+    access_log.record(db, me.patient_id, f"analytics ({code})")
+    return result
+
+
+@router.get("/analytics/yearly", response_model=YearlyAverages)
+def yearly(code: str, me: CurrentPatient = Depends(current_patient),
+           db: sqlite3.Connection = Depends(get_db)):
+    result = analytics.yearly_averages(db, me.patient_id, code)
+    access_log.record(db, me.patient_id, f"yearly averages ({code})")
+    return result
+
+
+@router.get("/access-log", response_model=Page[AccessLogEntry])
+def get_access_log(
+    limit: int = Query(20, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    me: CurrentPatient = Depends(current_patient),
+    db: sqlite3.Connection = Depends(get_db),
+):
+    total = db.execute("SELECT COUNT(*) FROM access_log WHERE patient_id = ?",
+                       (me.patient_id,)).fetchone()[0]
+    rows = db.execute(
+        """SELECT accessed_at, actor, resource FROM access_log WHERE patient_id = ?
+           ORDER BY accessed_at DESC, rowid DESC LIMIT ? OFFSET ?""",
+        (me.patient_id, limit, offset),
+    ).fetchall()
+    return {"items": [dict(r) for r in rows], "total": total, "limit": limit, "offset": offset}
+
+
+@router.get("/export")
+def export(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection = Depends(get_db)):
+    data = {
+        "profile": load_profile(db, me.patient_id, me.email),
+        "observations": [dict(r) for r in db.execute(
+            """SELECT code, display_name, value, unit, effective_date FROM observations
+               WHERE patient_id = ? ORDER BY code, effective_date""", (me.patient_id,))],
+        "encounters": [dict(r) for r in db.execute(
+            """SELECT encounter_date, encounter_type, reason, provider_name FROM encounters
+               WHERE patient_id = ? ORDER BY encounter_date""", (me.patient_id,))],
+        "note": "Synthetic data generated for the MedAid demo.",
+    }
+    access_log.record(db, me.patient_id, "export")
+    return Response(
+        json.dumps(data, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": 'attachment; filename="medaid-export.json"'},
+    )
