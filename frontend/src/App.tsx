@@ -8,6 +8,7 @@ import About from "./pages/About";
 import Login from "./pages/Login";
 import Signup from "./pages/Signup";
 import Providers from "./pages/Providers";
+import Live from "./pages/Live";
 import RequiredAuth from "./components/RequiredAuth";
 
 function App() {
@@ -22,6 +23,7 @@ function App() {
             <Route element={<RequiredAuth />}>
                <Route path="/profile" element={<Profile />} />
                <Route path="/dashboard" element={<Dashboard />} />
+               <Route path="/live" element={<Live />} />
             </Route>
          </Routes>
       </>

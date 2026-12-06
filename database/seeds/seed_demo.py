@@ -24,7 +24,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SCHEMA = ROOT / "migrations" / "001_init.sql"
+MIGRATIONS = ROOT / "migrations"
 DEFAULT_DB = ROOT / "output" / "medaid.db"
 
 rng = random.Random(8)  # fixed seed, so every teammate gets the same demo data
@@ -208,7 +208,8 @@ def build(db_path: Path) -> None:
         db_path.unlink()
     con = sqlite3.connect(db_path)
     con.execute("PRAGMA foreign_keys = ON")
-    con.executescript(SCHEMA.read_text())
+    for migration in sorted(MIGRATIONS.glob("*.sql")):  # 001_init.sql, 002_..., in order
+        con.executescript(migration.read_text())
 
     patient_ids = []
     obs_count = enc_count = 0

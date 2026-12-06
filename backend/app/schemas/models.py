@@ -121,3 +121,29 @@ class Provider(BaseModel):
     phone: str
     distance_miles: float | None
     insurance: list[Insurance]
+
+
+# ---- live readings from a wearable
+
+
+class LiveReadingIn(BaseModel):
+    # Outside 25-240 bpm is a bad read from the strap, not a heart rate.
+    bpm: int = Field(ge=25, le=240)
+    source: Literal["strap", "simulated"] = "strap"
+
+
+class LiveReading(BaseModel):
+    recorded_at: str
+    bpm: int
+    source: Literal["strap", "simulated"]
+
+
+class LiveSummary(BaseModel):
+    status: Literal["ok", "insufficient_data"]
+    window_minutes: int
+    n_points: int
+    latest: LiveReading | None
+    duration_minutes: float | None
+    time_weighted_average: float | None  # from the C++ engine (trapezoid rule)
+    simple_average: float | None  # plain mean of readings, to compare against
+    readings: list[LiveReading]

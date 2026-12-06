@@ -34,8 +34,9 @@ def get_me(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection
 
 @router.delete("", status_code=204)
 def delete_me(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection = Depends(get_db)):
-    # Removes the login and its history. The synthetic records stay, unclaimed.
+    # Removes the login, its history and any live readings. The synthetic records stay, unclaimed.
     db.execute("DELETE FROM access_log WHERE patient_id = ?", (me.patient_id,))
+    db.execute("DELETE FROM live_readings WHERE patient_id = ?", (me.patient_id,))
     db.execute("DELETE FROM users WHERE id = ?", (me.user_id,))
     resp = Response(status_code=204)
     resp.delete_cookie(config.SESSION_COOKIE, path="/")
@@ -148,6 +149,9 @@ def export(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection
         "encounters": [dict(r) for r in db.execute(
             """SELECT encounter_date, encounter_type, reason, provider_name FROM encounters
                WHERE patient_id = ? ORDER BY encounter_date""", (me.patient_id,))],
+        "live_readings": [dict(r) for r in db.execute(
+            """SELECT recorded_at, bpm, source FROM live_readings
+               WHERE patient_id = ? ORDER BY recorded_at""", (me.patient_id,))],
         "note": "Synthetic data generated for the MedAid demo.",
     }
     access_log.record(db, me.patient_id, "export")

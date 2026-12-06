@@ -94,3 +94,20 @@ export interface Provider {
    distance_miles: number | null;
    insurance: Insurance[];
 }
+
+export interface LiveReading {
+   recorded_at: string;
+   bpm: number;
+   source: "strap" | "simulated";
+}
+
+export interface LiveSummary {
+   status: "ok" | "insufficient_data";
+   window_minutes: number;
+   n_points: number;
+   latest: LiveReading | null;
+   duration_minutes: number | null;
+   time_weighted_average: number | null;
+   simple_average: number | null;
+   readings: LiveReading[];
+}
