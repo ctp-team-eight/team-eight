@@ -1,6 +1,6 @@
 -- MedAid schema, version 1.
--- Written in plain SQL that runs on SQLite (local demo) and ports to PostgreSQL
--- by swapping TEXT ids for UUID and TEXT timestamps for TIMESTAMPTZ.
+-- Shared by SQLite and PostgreSQL. Identifiers and timestamps are stored as text
+-- so the backend can use the same application representations in both databases.
 
 CREATE TABLE IF NOT EXISTS patients (
     id            TEXT PRIMARY KEY,           -- UUID
@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS observations (
     patient_id    TEXT NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
     code          TEXT NOT NULL,              -- LOINC, such as 4548-4
     display_name  TEXT NOT NULL,
-    value         REAL NOT NULL,
+    value         DOUBLE PRECISION NOT NULL,
     unit          TEXT NOT NULL,
     effective_date TEXT NOT NULL              -- YYYY-MM-DD
 );
@@ -65,8 +65,8 @@ CREATE TABLE IF NOT EXISTS providers (
     state         TEXT NOT NULL,
     zip           TEXT NOT NULL,
     phone         TEXT NOT NULL,
-    latitude      REAL NOT NULL,
-    longitude     REAL NOT NULL
+    latitude      DOUBLE PRECISION NOT NULL,
+    longitude     DOUBLE PRECISION NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS provider_insurance (
@@ -80,8 +80,8 @@ CREATE TABLE IF NOT EXISTS provider_insurance (
 -- Zip centroids for the radius search.
 CREATE TABLE IF NOT EXISTS zip_codes (
     zip           TEXT PRIMARY KEY,
-    latitude      REAL NOT NULL,
-    longitude     REAL NOT NULL
+    latitude      DOUBLE PRECISION NOT NULL,
+    longitude     DOUBLE PRECISION NOT NULL
 );
 
 -- Every read of patient data, shown on the My Data page.

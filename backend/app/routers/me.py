@@ -2,13 +2,12 @@
 never from the URL or the request body."""
 
 import json
-import sqlite3
 from datetime import date
 
 from fastapi import APIRouter, Depends, Query, Response
 
 from ..core import config
-from ..core.db import get_db
+from ..core.db import Database, get_db
 from ..core.deps import CurrentPatient, current_patient
 from ..schemas.models import (
     AccessLogEntry, Encounter, Exposure, Observation, ObservationType, Page, Profile, YearlyAverages,
@@ -18,7 +17,7 @@ from ..services import access_log, analytics
 router = APIRouter(prefix="/me", tags=["me"])
 
 
-def load_profile(db: sqlite3.Connection, patient_id: str, email: str) -> dict:
+def load_profile(db: Database, patient_id: str, email: str) -> dict:
     row = db.execute(
         "SELECT first_name, last_name, birth_date, sex, zip FROM patients WHERE id = ?",
         (patient_id,),
@@ -27,13 +26,13 @@ def load_profile(db: sqlite3.Connection, patient_id: str, email: str) -> dict:
 
 
 @router.get("", response_model=Profile)
-def get_me(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection = Depends(get_db)):
+def get_me(me: CurrentPatient = Depends(current_patient), db: Database = Depends(get_db)):
     access_log.record(db, me.patient_id, "profile")
     return load_profile(db, me.patient_id, me.email)
 
 
 @router.delete("", status_code=204)
-def delete_me(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection = Depends(get_db)):
+def delete_me(me: CurrentPatient = Depends(current_patient), db: Database = Depends(get_db)):
     # Removes the login, its history and any live readings. The synthetic records stay, unclaimed.
     db.execute("DELETE FROM access_log WHERE patient_id = ?", (me.patient_id,))
     db.execute("DELETE FROM live_readings WHERE patient_id = ?", (me.patient_id,))
@@ -45,14 +44,14 @@ def delete_me(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connect
 
 @router.get("/observation-types", response_model=list[ObservationType])
 def observation_types(me: CurrentPatient = Depends(current_patient),
-                      db: sqlite3.Connection = Depends(get_db)):
+                      db: Database = Depends(get_db)):
     rows = db.execute(
         """SELECT o.code, o.display_name, o.unit, COUNT(*) AS n_readings,
                   (SELECT value FROM observations l WHERE l.patient_id = o.patient_id
                      AND l.code = o.code ORDER BY effective_date DESC LIMIT 1) AS latest_value,
                   MAX(o.effective_date) AS latest_date
            FROM observations o WHERE o.patient_id = ?
-           GROUP BY o.code ORDER BY o.display_name""",
+           GROUP BY o.patient_id, o.code, o.display_name, o.unit ORDER BY o.display_name""",
         (me.patient_id,),
     ).fetchall()
     return [dict(r) for r in rows]
@@ -66,7 +65,7 @@ def observations(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     me: CurrentPatient = Depends(current_patient),
-    db: sqlite3.Connection = Depends(get_db),
+    db: Database = Depends(get_db),
 ):
     where, args = "patient_id = ?", [me.patient_id]
     if code:
@@ -78,7 +77,9 @@ def observations(
     if to_date:
         where += " AND effective_date <= ?"
         args.append(to_date.isoformat())
-    total = db.execute(f"SELECT COUNT(*) FROM observations WHERE {where}", args).fetchone()[0]
+    total = db.execute(
+        f"SELECT COUNT(*) AS total FROM observations WHERE {where}", args,
+    ).fetchone()["total"]
     rows = db.execute(
         f"""SELECT code, display_name, value, unit, effective_date FROM observations
             WHERE {where} ORDER BY effective_date LIMIT ? OFFSET ?""",
@@ -93,10 +94,10 @@ def encounters(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     me: CurrentPatient = Depends(current_patient),
-    db: sqlite3.Connection = Depends(get_db),
+    db: Database = Depends(get_db),
 ):
-    total = db.execute("SELECT COUNT(*) FROM encounters WHERE patient_id = ?",
-                       (me.patient_id,)).fetchone()[0]
+    total = db.execute("SELECT COUNT(*) AS total FROM encounters WHERE patient_id = ?",
+                       (me.patient_id,)).fetchone()["total"]
     rows = db.execute(
         """SELECT encounter_date, encounter_type, reason, provider_name FROM encounters
            WHERE patient_id = ? ORDER BY encounter_date DESC LIMIT ? OFFSET ?""",
@@ -108,7 +109,7 @@ def encounters(
 
 @router.get("/analytics/exposure", response_model=Exposure)
 def exposure(code: str, me: CurrentPatient = Depends(current_patient),
-             db: sqlite3.Connection = Depends(get_db)):
+             db: Database = Depends(get_db)):
     result = analytics.exposure(db, me.patient_id, code)
     access_log.record(db, me.patient_id, f"analytics ({code})")
     return result
@@ -116,7 +117,7 @@ def exposure(code: str, me: CurrentPatient = Depends(current_patient),
 
 @router.get("/analytics/yearly", response_model=YearlyAverages)
 def yearly(code: str, me: CurrentPatient = Depends(current_patient),
-           db: sqlite3.Connection = Depends(get_db)):
+           db: Database = Depends(get_db)):
     result = analytics.yearly_averages(db, me.patient_id, code)
     access_log.record(db, me.patient_id, f"yearly averages ({code})")
     return result
@@ -127,20 +128,21 @@ def get_access_log(
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
     me: CurrentPatient = Depends(current_patient),
-    db: sqlite3.Connection = Depends(get_db),
+    db: Database = Depends(get_db),
 ):
-    total = db.execute("SELECT COUNT(*) FROM access_log WHERE patient_id = ?",
-                       (me.patient_id,)).fetchone()[0]
+    total = db.execute("SELECT COUNT(*) AS total FROM access_log WHERE patient_id = ?",
+                       (me.patient_id,)).fetchone()["total"]
+    tie_breaker = "insert_order" if db.is_postgres else "rowid"
     rows = db.execute(
-        """SELECT accessed_at, actor, resource FROM access_log WHERE patient_id = ?
-           ORDER BY accessed_at DESC, rowid DESC LIMIT ? OFFSET ?""",
+        f"""SELECT accessed_at, actor, resource FROM access_log WHERE patient_id = ?
+            ORDER BY accessed_at DESC, {tie_breaker} DESC LIMIT ? OFFSET ?""",
         (me.patient_id, limit, offset),
     ).fetchall()
     return {"items": [dict(r) for r in rows], "total": total, "limit": limit, "offset": offset}
 
 
 @router.get("/export")
-def export(me: CurrentPatient = Depends(current_patient), db: sqlite3.Connection = Depends(get_db)):
+def export(me: CurrentPatient = Depends(current_patient), db: Database = Depends(get_db)):
     data = {
         "profile": load_profile(db, me.patient_id, me.email),
         "observations": [dict(r) for r in db.execute(

@@ -46,5 +46,5 @@ USER medaid
 
 EXPOSE 8000
 WORKDIR /app/backend
-# Every start rebuilds the synthetic database, so a restart resets the demo.
+# SQLite resets on startup. With DATABASE_URL, PostgreSQL is initialized once.
 CMD ["sh", "-c", "python ../database/seeds/seed_demo.py && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT}"]

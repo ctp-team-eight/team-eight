@@ -37,7 +37,7 @@ The demo runs on a free server that sleeps when nobody uses it, so **the first l
 | Website | React, TypeScript, Vite, Web Bluetooth |
 | Server | Python, FastAPI |
 | Engine | C++20, CMake, nanobind, NumPy |
-| Database | SQL (SQLite for the demo, written to port to PostgreSQL) |
+| Database | SQL ([SQLite or PostgreSQL](database/README.md#run-the-demo-on-postgresql)) |
 | Hosting | Docker, Render |
 
 ## How the parts connect

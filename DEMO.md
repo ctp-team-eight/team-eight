@@ -23,7 +23,7 @@ docker run -p 8000:8000 -e MEDAID_COOKIE_SECURE=false medaid    # open http://lo
 | `maria@medaid.test` | `demo1234` | Diabetic patient whose A1c improves over 7 years. Use this one |
 | `james@medaid.test` | `demo1234` | Patient with high blood pressure, for the privacy demo |
 
-All data is synthetic. Re-running the script resets the database.
+All data is synthetic. Re-running the script resets the default SQLite database. Set `DATABASE_URL` to use a persistent PostgreSQL database. See the [database setup](database/README.md#run-the-demo-on-postgresql).
 
 ## What to show (about 5 minutes)
 
@@ -45,7 +45,7 @@ All data is synthetic. Re-running the script resets the database.
 ## How it's built
 
 ```text
-Website (React + TypeScript, Vite)  ->  Server (FastAPI)  ->  Database (SQL, SQLite for the demo)
+Website (React + TypeScript, Vite)  ->  Server (FastAPI)  ->  Database (SQLite or PostgreSQL)
                                                           ->  Engine (C++20, called from Python via nanobind)
 ```
 
@@ -56,7 +56,7 @@ Website (React + TypeScript, Vite)  ->  Server (FastAPI)  ->  Database (SQL, SQL
 | Database | `database/` | `migrations/001_init.sql` holds the tables. `seeds/seed_demo.py` generates the synthetic patients, labs, visits and providers |
 | Frontend | `frontend/src/` | Landing, login and signup, dashboard with chart, providers, My data, About, Live |
 | Live | `frontend/src/live/heartRate.ts`, `backend/app/routers/live.py` | Reads a Bluetooth heart-rate strap in Chrome (Web Bluetooth), saves each reading, and averages them with the engine |
-| Deploy | `Dockerfile` | One container: builds the site and the engine, then FastAPI serves both. Each start reseeds the demo database |
+| Deploy | `Dockerfile` | One container builds the site and engine. FastAPI serves both. The container uses SQLite by default or PostgreSQL via `DATABASE_URL` |
 
 ## Run the tests
 
@@ -68,7 +68,7 @@ cd engine && ../backend/.venv/bin/pip install -q ".[test]" && ../backend/.venv/b
 
 ## Demo shortcuts (not production-ready yet)
 
-- SQLite instead of PostgreSQL, so the demo needs no database server.
+- SQLite is the default, so a local demo can run without a database server.
 - Providers and insurance are simulated. The real CMS import is still to do.
 - Login throttling is kept in memory, which works for a single server only.
-- The hosted demo (Render free plan) sleeps after 15 minutes without visitors and resets its data on every restart.
+- The hosted demo (Render free plan) sleeps after 15 minutes without visitors. Its default SQLite database resets on restart.

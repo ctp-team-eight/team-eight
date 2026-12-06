@@ -1,14 +1,13 @@
 """Shared dependencies. current_patient is the ONE place that decides whose data a
 request may read (rule 2 in docs/api-conventions.md, "Patient data access")."""
 
-import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from fastapi import Cookie, Depends
 
 from . import config
-from .db import get_db
+from .db import Database, get_db
 from .errors import ApiError
 from .security import hash_token
 
@@ -25,7 +24,7 @@ def utc_now() -> str:
 
 
 def current_patient(
-    db: sqlite3.Connection = Depends(get_db),
+    db: Database = Depends(get_db),
     session: str | None = Cookie(default=None, alias=config.SESSION_COOKIE),
 ) -> CurrentPatient:
     if not session:

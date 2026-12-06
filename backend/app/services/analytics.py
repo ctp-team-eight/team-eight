@@ -1,12 +1,12 @@
 """Health trend calculations. Reads a patient's readings and calls the C++ engine."""
 
 import logging
-import sqlite3
 from datetime import date
 
 import medaid_engine as engine
 
 from ..core import config
+from ..core.db import Database
 from ..core.errors import ApiError
 
 log = logging.getLogger("medaid")
@@ -14,7 +14,7 @@ log = logging.getLogger("medaid")
 DAYS_PER_YEAR = 365.25
 
 
-def _series(db: sqlite3.Connection, patient_id: str, code: str):
+def _series(db: Database, patient_id: str, code: str):
     rows = db.execute(
         """SELECT display_name, unit, value, effective_date FROM observations
            WHERE patient_id = ? AND code = ? ORDER BY effective_date""",
@@ -30,7 +30,7 @@ def _series(db: sqlite3.Connection, patient_id: str, code: str):
     return rows[0]["display_name"], rows[0]["unit"], t, y, dates
 
 
-def exposure(db: sqlite3.Connection, patient_id: str, code: str) -> dict:
+def exposure(db: Database, patient_id: str, code: str) -> dict:
     name, unit, t, y, dates = _series(db, patient_id, code)
     base = {
         "code": code, "display_name": name, "unit": unit, "method": "trapezoid",
@@ -54,7 +54,7 @@ def exposure(db: sqlite3.Connection, patient_id: str, code: str) -> dict:
     }
 
 
-def yearly_averages(db: sqlite3.Connection, patient_id: str, code: str) -> dict:
+def yearly_averages(db: Database, patient_id: str, code: str) -> dict:
     name, unit, t, y, dates = _series(db, patient_id, code)
     base = {"code": code, "display_name": name, "unit": unit}
     try:

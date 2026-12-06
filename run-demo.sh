@@ -16,7 +16,7 @@ if [[ "${1:-}" == "--setup" || ! -d backend/.venv || ! -d frontend/node_modules 
   (cd frontend && npm install --no-audit --no-fund)
 fi
 
-echo "==> Building the synthetic demo database"
+echo "==> Preparing the synthetic demo database"
 backend/.venv/bin/python database/seeds/seed_demo.py
 
 echo "==> Starting the backend on http://localhost:8000 (API docs at /docs)"

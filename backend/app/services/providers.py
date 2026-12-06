@@ -1,8 +1,8 @@
 """Provider search, including the distance-from-zip filter."""
 
 import math
-import sqlite3
 
+from ..core.db import Database, Row
 from ..core.errors import ApiError
 
 EARTH_RADIUS_MILES = 3958.8
@@ -15,7 +15,7 @@ def miles_between(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * EARTH_RADIUS_MILES * math.asin(math.sqrt(a))
 
 
-def _to_provider(db: sqlite3.Connection, row: sqlite3.Row, distance: float | None) -> dict:
+def _to_provider(db: Database, row: Row, distance: float | None) -> dict:
     insurance = db.execute(
         "SELECT name, status, source FROM provider_insurance WHERE npi = ? ORDER BY name != 'Medicare', name",
         (row["npi"],),
@@ -36,7 +36,7 @@ _SELECT = """SELECT p.*, s.name AS specialty_name FROM providers p
              JOIN specialties s ON s.id = p.specialty_id"""
 
 
-def search(db, specialty, zip_code, radius_miles, accepts_medicare, limit, offset) -> dict:
+def search(db: Database, specialty, zip_code, radius_miles, accepts_medicare, limit, offset) -> dict:
     sql, args = _SELECT + " WHERE 1=1", []
     if specialty:
         sql += " AND p.specialty_id = ?"
@@ -46,7 +46,7 @@ def search(db, specialty, zip_code, radius_miles, accepts_medicare, limit, offse
                    AND i.name = 'Medicare' AND i.status IN ('accepts', 'may_accept'))"""
     rows = db.execute(sql + " ORDER BY p.last_name, p.first_name", args).fetchall()
 
-    results: list[tuple[sqlite3.Row, float | None]] = [(r, None) for r in rows]
+    results: list[tuple[Row, float | None]] = [(r, None) for r in rows]
     if zip_code:
         origin = db.execute("SELECT latitude, longitude FROM zip_codes WHERE zip = ?",
                             (zip_code,)).fetchone()
@@ -54,8 +54,9 @@ def search(db, specialty, zip_code, radius_miles, accepts_medicare, limit, offse
             raise ApiError(422, "validation_failed", "Some fields are invalid.",
                            [{"field": "zip", "message": "We don't have this zip code yet."}])
         radius = radius_miles or 10
+        latitude, longitude = origin["latitude"], origin["longitude"]
         results = sorted(
-            ((r, miles_between(origin[0], origin[1], r["latitude"], r["longitude"])) for r in rows),
+            ((r, miles_between(latitude, longitude, r["latitude"], r["longitude"])) for r in rows),
             key=lambda pair: pair[1],
         )
         results = [(r, d) for r, d in results if d <= radius]
@@ -67,7 +68,7 @@ def search(db, specialty, zip_code, radius_miles, accepts_medicare, limit, offse
     }
 
 
-def get(db: sqlite3.Connection, npi: str) -> dict:
+def get(db: Database, npi: str) -> dict:
     row = db.execute(_SELECT + " WHERE p.npi = ?", (npi,)).fetchone()
     if row is None:
         raise ApiError(404, "not_found", "Provider not found.")

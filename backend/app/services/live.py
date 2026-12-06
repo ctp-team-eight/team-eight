@@ -3,12 +3,12 @@ the C++ engine computes the time-weighted average, the same trapezoid rule as th
 trends, but with time in minutes instead of years."""
 
 import logging
-import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
 
 import medaid_engine as engine
 
+from ..core.db import Database
 from ..core import config
 from ..core.errors import ApiError
 
@@ -27,7 +27,7 @@ def _parse(s: str) -> datetime:
     return datetime.strptime(s, "%Y-%m-%dT%H:%M:%S.%fZ").replace(tzinfo=timezone.utc)
 
 
-def add(db: sqlite3.Connection, patient_id: str, bpm: int, source: str) -> dict:
+def add(db: Database, patient_id: str, bpm: int, source: str) -> dict:
     # The server's clock, not the browser's: a laptop with a wrong clock can't reorder readings.
     reading = {"recorded_at": _iso(_now()), "bpm": bpm, "source": source}
     db.execute("INSERT INTO live_readings VALUES (?,?,?,?,?)",
@@ -35,11 +35,11 @@ def add(db: sqlite3.Connection, patient_id: str, bpm: int, source: str) -> dict:
     return reading
 
 
-def clear(db: sqlite3.Connection, patient_id: str) -> None:
+def clear(db: Database, patient_id: str) -> None:
     db.execute("DELETE FROM live_readings WHERE patient_id = ?", (patient_id,))
 
 
-def summary(db: sqlite3.Connection, patient_id: str, minutes: int) -> dict:
+def summary(db: Database, patient_id: str, minutes: int) -> dict:
     since = _iso(_now() - timedelta(minutes=minutes))
     rows = [dict(r) for r in db.execute(
         """SELECT recorded_at, bpm, source FROM live_readings
