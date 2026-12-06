@@ -9,6 +9,8 @@ cd ~/projects/ctp_proj/team-eight
 
 Open **http://localhost:5173** in your browser. Stop with `Ctrl+C`.
 
+The hosted version is at **https://medaid-dgxq.onrender.com** (the first load can take up to a minute while the free server wakes up).
+
 Or run it the way Render does, as one Docker container (site, API and engine on one address):
 
 ```bash
