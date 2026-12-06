@@ -1,0 +1,12 @@
+.git
+.vscode
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+frontend/dist
+engine/build
+database/output
+database/raw
+analysis
+*.patch
