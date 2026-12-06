@@ -2,6 +2,7 @@
 
     python database/seeds/seed_demo.py            # writes database/output/medaid.db
     python database/seeds/seed_demo.py --db PATH
+    DATABASE_URL=postgresql://... python database/seeds/seed_demo.py
 
 Everything here is generated. No real patients, and the provider records and
 insurance statuses are simulated, so they are all labeled source="demo".
@@ -16,16 +17,22 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import os
 import random
 import secrets
 import sqlite3
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[1]
 MIGRATIONS = ROOT / "migrations"
-DEFAULT_DB = ROOT / "output" / "medaid.db"
+DEFAULT_DB = Path(os.getenv("MEDAID_DB", ROOT / "output" / "medaid.db"))
+SEED_TABLES = (
+    "patients", "users", "observations", "encounters", "specialties",
+    "zip_codes", "providers", "provider_insurance",
+)
 
 rng = random.Random(8)  # fixed seed, so every teammate gets the same demo data
 
@@ -203,6 +210,7 @@ def make_providers(n: int = 36):
 
 
 def build(db_path: Path) -> None:
+    rng.seed(8)
     db_path.parent.mkdir(parents=True, exist_ok=True)
     if db_path.exists():
         db_path.unlink()
@@ -249,7 +257,41 @@ def build(db_path: Path) -> None:
     print(f"  Demo logins: {', '.join(e for e, _ in DEMO_ACCOUNTS)} (password: {DEMO_PASSWORD})")
 
 
+def seed_postgres(database_url: str) -> bool:
+    """Apply the demo schema and load the seed only into an empty PostgreSQL database."""
+    import psycopg
+    from psycopg import sql
+
+    with psycopg.connect(database_url, client_encoding="UTF8") as target:
+        target.execute("SELECT pg_advisory_xact_lock(683810420)")
+        for folder in (MIGRATIONS, MIGRATIONS / "postgresql"):
+            for migration in sorted(folder.glob("*.sql")):
+                target.execute(migration.read_text())
+        if target.execute("SELECT 1 FROM patients LIMIT 1").fetchone():
+            return False
+
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "medaid.db"
+            build(path)
+            with sqlite3.connect(path) as source, target.cursor() as cursor:
+                for table in SEED_TABLES:
+                    rows = source.execute(f"SELECT * FROM {table}")
+                    columns = sql.SQL(", ").join(sql.Identifier(col[0]) for col in rows.description)
+                    copy_sql = sql.SQL("COPY {} ({}) FROM STDIN").format(sql.Identifier(table), columns)
+                    with cursor.copy(copy_sql) as copy:
+                        for row in rows:
+                            copy.write_row(row)
+    return True
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--db", type=Path, default=DEFAULT_DB)
-    build(parser.parse_args().db)
+    parser.add_argument("--db", type=Path, help="Build a SQLite database at this path.")
+    args = parser.parse_args()
+    database_url = os.getenv("DATABASE_URL")
+    if args.db is not None or not database_url:
+        build(args.db or DEFAULT_DB)
+    elif seed_postgres(database_url):
+        print("Initialized PostgreSQL with the synthetic demo seed.")
+    else:
+        print("PostgreSQL schema is ready. Existing data was retained.")

@@ -1,10 +1,15 @@
 """API tests against a freshly seeded copy of the demo database."""
 
 import importlib.util
+import os
 from pathlib import Path
+from uuid import uuid4
 
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
 
 from app.core import config
 
@@ -13,21 +18,46 @@ PASSWORD = "demo1234"
 
 
 @pytest.fixture(scope="module")
-def app(tmp_path_factory):
-    db = tmp_path_factory.mktemp("db") / "medaid.db"
+def seed():
     spec = importlib.util.spec_from_file_location("seed_demo", SEED)
-    seed = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(seed)
-    seed.build(db)
-    config.DB_PATH = db
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture(scope="module")
+def postgres_url():
+    base_url = os.getenv("MEDAID_TEST_DATABASE_URL")
+    if not base_url:
+        yield None
+        return
+    schema = f"medaid_test_{uuid4().hex}"
+    with psycopg.connect(base_url, autocommit=True) as admin:
+        admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
+        try:
+            yield make_conninfo(base_url, options=f"-c search_path={schema}")
+        finally:
+            admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
+
+
+@pytest.fixture(scope="module")
+def app(tmp_path_factory, seed, postgres_url):
     # A tiny stand-in for the built website, so the route that serves it is tested.
     dist = tmp_path_factory.mktemp("dist")
     (dist / "index.html").write_text("<html>MedAid app</html>")
     (dist / "assets").mkdir()
     (dist / "assets" / "app.js").write_text("console.log('app')")
-    config.FRONTEND_DIST = dist
-    from app.main import app as fastapi_app
-    return fastapi_app
+    with pytest.MonkeyPatch.context() as settings:
+        settings.setattr(config, "DATABASE_URL", postgres_url)
+        settings.setattr(config, "FRONTEND_DIST", dist)
+        if postgres_url:
+            seed.seed_postgres(postgres_url)
+        else:
+            db = tmp_path_factory.mktemp("db") / "medaid.db"
+            seed.build(db)
+            settings.setattr(config, "DB_PATH", db)
+        from app.main import app as fastapi_app
+        yield fastapi_app
 
 
 def login(app, email):
@@ -84,6 +114,15 @@ def test_patients_only_see_their_own_data(app):
     # A patient id in the query is ignored: there's no way to ask for someone else.
     sneaky = james.get("/api/v1/me/observations", params={"code": "4548-4", "patient_id": "x", "limit": 100})
     assert sneaky.json() == j
+
+
+def test_observation_types_include_seeded_a1c(app):
+    response = login(app, "maria@medaid.test").get("/api/v1/me/observation-types")
+    assert response.status_code == 200
+    a1c = [row for row in response.json() if row["code"] == "4548-4"]
+    assert len(a1c) == 1
+    assert a1c[0]["n_readings"] == 29
+    assert a1c[0]["latest_date"] == "2026-09-10"
 
 
 def test_exposure_ok_uses_engine(app):
@@ -181,3 +220,13 @@ def test_live_readings_are_private(app):
     assert len(james.get("/api/v1/me/export").json()["live_readings"]) == 2
     log = james.get("/api/v1/me/access-log", params={"limit": 100}).json()["items"]
     assert sum(e["resource"] == "live heart rate" for e in log) == 1
+
+
+def test_postgres_startup_preserves_account(app, seed, postgres_url):
+    if not postgres_url:
+        pytest.skip("Set MEDAID_TEST_DATABASE_URL to exercise PostgreSQL startup.")
+    client = TestClient(app)
+    credentials = {"email": "restart.user@medaid.test", "password": "longenough"}
+    assert client.post("/api/v1/auth/register", json=credentials).status_code == 201
+    assert seed.seed_postgres(postgres_url) is False
+    assert client.get("/api/v1/me").json()["email"] == credentials["email"]

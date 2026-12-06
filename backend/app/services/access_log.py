@@ -1,11 +1,11 @@
-import sqlite3
 import uuid
 from datetime import datetime, timedelta, timezone
 
+from ..core.db import Database
 from ..core.deps import utc_now
 
 
-def record(db: sqlite3.Connection, patient_id: str, resource: str, actor: str = "You (web portal)",
+def record(db: Database, patient_id: str, resource: str, actor: str = "You (web portal)",
            dedupe_seconds: int = 0):
     """Log a read of patient data. With dedupe_seconds, a repeat of the same read within that
     many seconds is not logged again, so a page that polls doesn't flood the log."""
@@ -20,6 +20,6 @@ def record(db: sqlite3.Connection, patient_id: str, resource: str, actor: str = 
         if recent:
             return
     db.execute(
-        "INSERT INTO access_log VALUES (?,?,?,?,?)",
+        "INSERT INTO access_log (id, patient_id, accessed_at, actor, resource) VALUES (?,?,?,?,?)",
         (str(uuid.uuid4()), patient_id, utc_now(), actor, resource),
     )

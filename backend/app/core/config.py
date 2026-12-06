@@ -5,7 +5,8 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
-# SQLite file built by database/seeds/seed_demo.py.
+# PostgreSQL when configured, otherwise use the local SQLite demo.
+DATABASE_URL = os.getenv("DATABASE_URL")
 DB_PATH = Path(os.environ.get("MEDAID_DB", REPO_ROOT / "database" / "output" / "medaid.db"))
 
 # The built website (npm run build). Served by FastAPI only if the folder exists.
