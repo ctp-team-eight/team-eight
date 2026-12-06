@@ -20,6 +20,12 @@ def app(tmp_path_factory):
     spec.loader.exec_module(seed)
     seed.build(db)
     config.DB_PATH = db
+    # A tiny stand-in for the built website, so the route that serves it is tested.
+    dist = tmp_path_factory.mktemp("dist")
+    (dist / "index.html").write_text("<html>MedAid app</html>")
+    (dist / "assets").mkdir()
+    (dist / "assets" / "app.js").write_text("console.log('app')")
+    config.FRONTEND_DIST = dist
     from app.main import app as fastapi_app
     return fastapi_app
 
@@ -33,6 +39,18 @@ def login(app, email):
 
 def test_health(app):
     assert TestClient(app).get("/api/v1/health").json() == {"status": "ok"}
+
+
+def test_website_is_served_and_api_404s_stay_json(app):
+    c = TestClient(app)
+    for page in ("/", "/dashboard", "/live"):
+        r = c.get(page)
+        assert r.status_code == 200 and "MedAid app" in r.text
+    assert c.get("/assets/app.js").text == "console.log('app')"
+    assert "MedAid app" in c.get("/assets/../../etc/passwd").text  # never leaves the folder
+    r = c.get("/api/v1/no-such-route")
+    assert r.status_code == 404 and r.json()["error"]["code"] == "not_found"
+    assert c.get("/openapi.json").json()["info"]["title"] == "MedAid API"
 
 
 def test_me_requires_login(app):
