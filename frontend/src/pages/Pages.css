@@ -431,6 +431,80 @@ button.primary-cta {
    cursor: pointer;
 }
 
+/* ---- live heart rate */
+
+.live-controls {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: 12px;
+}
+
+.live-controls button.secondary-cta {
+   cursor: pointer;
+   font: inherit;
+   font-size: 15px;
+   font-weight: 800;
+}
+
+.text-button {
+   border: 0;
+   background: transparent;
+   color: var(--green);
+   font: inherit;
+   font-weight: 700;
+   cursor: pointer;
+   padding: 8px 4px;
+}
+
+.text-button:hover {
+   text-decoration: underline;
+}
+
+.live-status {
+   display: inline-flex;
+   align-items: center;
+   gap: 8px;
+   font-weight: 700;
+   color: var(--navy);
+}
+
+.live-dot {
+   width: 10px;
+   height: 10px;
+   border-radius: 50%;
+   background: #d64545;
+   animation: live-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+   50% {
+      opacity: 0.3;
+   }
+}
+
+.live-now {
+   margin-bottom: 12px;
+}
+
+.live-now > div {
+   display: flex;
+   align-items: baseline;
+   gap: 12px;
+   flex-wrap: wrap;
+}
+
+.live-bpm {
+   font-size: 48px;
+   font-weight: 800;
+   color: var(--navy);
+}
+
+.live-bpm small {
+   font-size: 18px;
+   color: var(--muted);
+}
+
 /* ---- providers */
 
 .search-form {

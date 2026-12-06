@@ -1,0 +1,219 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import axios from "../api/axios";
+import { errorMessage } from "../api/errors";
+import LiveChart from "../components/LiveChart";
+import SiteHeader from "../components/SiteHeader";
+import { bluetoothSupported, connectHeartRateStrap, type Strap } from "../live/heartRate";
+import type { LiveSummary } from "../types/api";
+
+import "./Pages.css";
+
+const WINDOW_MINUTES = 10;
+const POLL_MS = 2000; // ask the server for the latest readings this often
+const SEND_MS = 1000; // send at most one reading a second
+
+type Mode = "idle" | "connecting" | "strap" | "simulating";
+
+const Live = () => {
+   const [summary, setSummary] = useState<LiveSummary | null>(null);
+   const [mode, setMode] = useState<Mode>("idle");
+   const [strapName, setStrapName] = useState<string | null>(null);
+   const [error, setError] = useState<string | null>(null);
+   const strap = useRef<Strap | null>(null);
+   const simTimer = useRef<number | null>(null);
+   const lastSent = useRef(0);
+   const supported = bluetoothSupported();
+
+   const refresh = useCallback(() => {
+      axios.get<LiveSummary>("/me/live", { params: { minutes: WINDOW_MINUTES } })
+         .then((r) => setSummary(r.data))
+         .catch((err) => setError(errorMessage(err)));
+   }, []);
+
+   // The chart shows what the server saved, not what the browser saw, so a working
+   // chart proves the whole path: strap -> browser -> server -> database -> C++ engine.
+   useEffect(() => {
+      refresh();
+      const timer = window.setInterval(refresh, POLL_MS);
+      return () => window.clearInterval(timer);
+   }, [refresh]);
+
+   const send = useCallback((bpm: number, source: "strap" | "simulated") => {
+      const now = Date.now();
+      if (now - lastSent.current < SEND_MS) return;
+      lastSent.current = now;
+      axios.post("/me/live/readings", { bpm, source }).catch((err) => setError(errorMessage(err)));
+   }, []);
+
+   const stop = useCallback(() => {
+      strap.current?.disconnect();
+      strap.current = null;
+      if (simTimer.current !== null) window.clearInterval(simTimer.current);
+      simTimer.current = null;
+      setMode("idle");
+   }, []);
+
+   // Disconnect when leaving the page.
+   useEffect(() => stop, [stop]);
+
+   async function connect(showAll: boolean) {
+      stop();
+      setError(null);
+      setMode("connecting");
+      try {
+         strap.current = await connectHeartRateStrap(
+            (bpm) => send(bpm, "strap"),
+            () => {
+               strap.current = null;
+               setMode("idle");
+               setError("The strap disconnected. Check it's on the skin, then connect again.");
+            },
+            showAll,
+         );
+         setStrapName(strap.current.name);
+         setMode("strap");
+      } catch (err) {
+         setMode("idle");
+         // Closing the picker without choosing a device isn't an error.
+         if (err instanceof DOMException && err.name === "NotFoundError") return;
+         setError(err instanceof Error ? err.message : "Couldn't connect to the strap.");
+      }
+   }
+
+   // Made-up readings for when there's no strap: about 20 s resting, then 20 s of
+   // exercise, and so on, so the line visibly climbs and falls.
+   function simulate() {
+      stop();
+      setError(null);
+      const start = Date.now();
+      let bpm = 72;
+      simTimer.current = window.setInterval(() => {
+         const exercising = Math.floor((Date.now() - start) / 20_000) % 2 === 1;
+         const target = exercising ? 118 : 72;
+         bpm += (target - bpm) * 0.18 + (Math.random() - 0.5) * 4;
+         send(Math.round(bpm), "simulated");
+      }, SEND_MS);
+      setMode("simulating");
+   }
+
+   async function clear() {
+      try {
+         await axios.delete("/me/live/readings");
+         refresh();
+      } catch (err) {
+         setError(errorMessage(err));
+      }
+   }
+
+   const ok = summary?.status === "ok";
+
+   return (
+      <div className="page">
+         <SiteHeader />
+         <main className="container">
+            {error && <p className="form-error" role="alert">{error}</p>}
+
+            <section className="page-intro">
+               <p className="eyebrow-text">Live</p>
+               <h1>Live heart rate</h1>
+               <p className="muted">
+                  Readings from a Bluetooth heart-rate strap go from your browser to our server
+                  about once a second. Every {POLL_MS / 1000} seconds the C++ engine recalculates
+                  the time-weighted average over the last {WINDOW_MINUTES} minutes.
+               </p>
+            </section>
+
+            <section className="card">
+               <div className="live-controls">
+                  {mode === "strap" || mode === "simulating" ? (
+                     <>
+                        <span className="live-status">
+                           <span className="live-dot" aria-hidden="true" />
+                           {mode === "strap" ? `Connected to ${strapName}` : "Simulating readings"}
+                        </span>
+                        <button className="secondary-cta" type="button" onClick={stop}>
+                           {mode === "strap" ? "Disconnect" : "Stop"}
+                        </button>
+                     </>
+                  ) : (
+                     <>
+                        {supported && (
+                           <button className="primary-cta" type="button" disabled={mode === "connecting"}
+                              onClick={() => connect(false)}>
+                              {mode === "connecting" ? "Connecting…" : "Connect heart-rate strap"}
+                           </button>
+                        )}
+                        <button className="secondary-cta" type="button" onClick={simulate}>
+                           Simulate readings
+                        </button>
+                     </>
+                  )}
+                  <button className="text-button" type="button" onClick={clear}>
+                     Clear for next person
+                  </button>
+               </div>
+               {supported && mode !== "strap" && (
+                  <button className="text-button small" type="button" onClick={() => connect(true)}>
+                     Strap not in the list? Show all devices
+                  </button>
+               )}
+               {!supported && (
+                  <p className="notice small">
+                     This browser can't use Bluetooth. Open this page in Chrome or Edge on a laptop to
+                     connect a strap, or use <strong>Simulate readings</strong>.
+                  </p>
+               )}
+            </section>
+
+            <section className="card">
+               <div className="live-now">
+                  <div>
+                     <span className="muted small">Heart rate now</span>
+                     <strong className="live-bpm">
+                        {summary?.latest ? summary.latest.bpm : "--"} <small>bpm</small>
+                     </strong>
+                     {summary?.latest?.source === "simulated" && <span className="tag demo">Simulated</span>}
+                  </div>
+               </div>
+
+               {summary && summary.readings.length > 0 ? (
+                  <>
+                     <LiveChart readings={summary.readings} timeWeightedAverage={summary.time_weighted_average} />
+                     {!ok && (
+                        <p className="muted small">
+                           Waiting for at least 3 readings before calculating an average…
+                        </p>
+                     )}
+                  </>
+               ) : (
+                  <p className="muted">
+                     No readings in the last {WINDOW_MINUTES} minutes. Connect a strap or press Simulate.
+                  </p>
+               )}
+
+               {ok && summary && (
+                  <div className="stats">
+                     <div className="stat">
+                        <span>Time-weighted average (C++ engine)</span>
+                        <strong>{summary.time_weighted_average} bpm</strong>
+                     </div>
+                     <div className="stat">
+                        <span>Plain average of readings</span>
+                        <strong>{summary.simple_average} bpm</strong>
+                     </div>
+                     <div className="stat">
+                        <span>Readings</span>
+                        <strong>{summary.n_points}</strong>
+                        <span className="small">over {summary.duration_minutes} minutes</span>
+                     </div>
+                  </div>
+               )}
+               <p className="disclaimer">
+                  For education only. These numbers are not a diagnosis or medical advice.
+               </p>
+            </section>
+         </main>
+      </div>
+   );
+};
+export default Live;

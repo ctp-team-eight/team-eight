@@ -29,6 +29,7 @@ const SiteHeader = () => {
 
             <nav className="navbar" aria-label="Primary navigation">
                {isAuthenticated && <NavLink to="/dashboard">Dashboard</NavLink>}
+               {isAuthenticated && <NavLink to="/live">Live</NavLink>}
                <NavLink to="/providers">Find providers</NavLink>
                {isAuthenticated && <NavLink to="/profile">My data</NavLink>}
                <NavLink to="/about">About us</NavLink>

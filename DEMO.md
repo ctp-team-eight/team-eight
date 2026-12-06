@@ -9,6 +9,13 @@ cd ~/projects/ctp_proj/team-eight
 
 Open **http://localhost:5173** in your browser. Stop with `Ctrl+C`.
 
+Or run it the way Render does, as one Docker container (site, API and engine on one address):
+
+```bash
+docker build -t medaid .
+docker run -p 8000:8000 -e MEDAID_COOKIE_SECURE=false medaid    # open http://localhost:8000
+```
+
 | Login | Password | Who |
 |---|---|---|
 | `maria@medaid.test` | `demo1234` | Diabetic patient whose A1c improves over 7 years. Use this one |
@@ -31,6 +38,7 @@ All data is synthetic. Re-running the script resets the database.
 7. **My data** (`/profile`). The **access log** lists every read of Maria's records, including the ones you just made. **Download my data** gives a JSON export.
 8. **API docs:** http://localhost:8000/docs. Each endpoint can be tried live there.
 9. **Privacy:** log out, then log in as James. He sees only his own data. Patient IDs never appear in URLs, because the server works out the patient from the session cookie.
+10. **Live heart rate** (`/live`, as James). Click **Connect heart-rate strap** (Chrome or Edge, with Bluetooth on) or **Simulate readings**. A reading goes to the server about once a second, and every 2 seconds the page shows what the server saved, with the engine's time-weighted average over the last 10 minutes. Same trapezoid rule as A1c, in minutes instead of years. **Clear for next person** erases the readings.
 
 ## How it's built
 
@@ -44,13 +52,15 @@ Website (React + TypeScript, Vite)  ->  Server (FastAPI)  ->  Database (SQL, SQL
 | Engine | `engine/` | Cleans readings, trapezoid integration, linear interpolation, time-weighted averages. Tested in C++ (Catch2) and Python, checked against SciPy |
 | Backend | `backend/app/` | Login with hashed passwords and `HttpOnly` session cookies, `/me` patient routes, analytics through the engine, provider search, access log, one error format |
 | Database | `database/` | `migrations/001_init.sql` holds the tables. `seeds/seed_demo.py` generates the synthetic patients, labs, visits and providers |
-| Frontend | `frontend/src/` | Landing, login and signup, dashboard with chart, providers, My data, About |
+| Frontend | `frontend/src/` | Landing, login and signup, dashboard with chart, providers, My data, About, Live |
+| Live | `frontend/src/live/heartRate.ts`, `backend/app/routers/live.py` | Reads a Bluetooth heart-rate strap in Chrome (Web Bluetooth), saves each reading, and averages them with the engine |
+| Deploy | `Dockerfile` | One container: builds the site and the engine, then FastAPI serves both. Each start reseeds the demo database |
 
 ## Run the tests
 
 ```bash
 cd ~/projects/ctp_proj/team-eight
-backend/.venv/bin/python -m pytest backend/tests -q      # API: 12 tests, incl. patient isolation
+backend/.venv/bin/python -m pytest backend/tests -q      # API: 15 tests, incl. patient isolation
 cd engine && ../backend/.venv/bin/pip install -q ".[test]" && ../backend/.venv/bin/python -m pytest -q   # engine
 ```
 
@@ -59,3 +69,4 @@ cd engine && ../backend/.venv/bin/pip install -q ".[test]" && ../backend/.venv/b
 - SQLite instead of PostgreSQL, so the demo needs no database server.
 - Providers and insurance are simulated. The real CMS import is still to do.
 - Login throttling is kept in memory, which works for a single server only.
+- The hosted demo (Render free plan) sleeps after 15 minutes without visitors and resets its data on every restart.

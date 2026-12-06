@@ -139,3 +139,45 @@ def test_register_claims_a_patient_and_duplicate_is_409(app):
     assert r.status_code == 201
     assert c.get("/api/v1/me").status_code == 200
     assert c.post("/api/v1/auth/register", json=creds).status_code == 409
+
+
+def test_live_summary_uses_engine(app, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "james@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    # Readings 0, 1 and 3 minutes in: 60 -> 80 -> 80 bpm. A plain mean says 73.3, but
+    # 80 bpm lasted twice as long, so the trapezoid rule gives (70*1 + 80*2) / 3 = 76.7.
+    start = datetime.now(timezone.utc) - timedelta(minutes=5)
+    for minute, bpm in [(0, 60), (1, 80), (3, 80)]:
+        monkeypatch.setattr(live, "_now", lambda m=minute: start + timedelta(minutes=m))
+        assert c.post("/api/v1/me/live/readings", json={"bpm": bpm, "source": "simulated"}).status_code == 201
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(minutes=5))
+
+    body = c.get("/api/v1/me/live").json()
+    assert body["status"] == "ok" and body["n_points"] == 3
+    assert body["time_weighted_average"] == pytest.approx(76.7, abs=0.05)
+    assert body["simple_average"] == pytest.approx(73.3, abs=0.05)
+    assert body["duration_minutes"] == 3 and body["latest"]["bpm"] == 80
+
+    assert c.post("/api/v1/me/live/readings", json={"bpm": 300}).status_code == 422
+    assert c.delete("/api/v1/me/live/readings").status_code == 204
+    assert c.get("/api/v1/me/live").json()["readings"] == []
+
+
+def test_live_readings_are_private(app):
+    maria, james = login(app, "maria@medaid.test"), login(app, "james@medaid.test")
+    james.delete("/api/v1/me/live/readings")
+    for bpm in (70, 72):
+        james.post("/api/v1/me/live/readings", json={"bpm": bpm, "source": "simulated"})
+    assert [r["bpm"] for r in james.get("/api/v1/me/live").json()["readings"]] == [70, 72]
+    assert maria.get("/api/v1/me/live").json()["readings"] == []
+    # Two readings are too few for a trend, so no average is shown.
+    assert james.get("/api/v1/me/live").json()["status"] == "insufficient_data"
+    assert TestClient(app).get("/api/v1/me/live").status_code == 401
+    # The data export includes them, and polling logs one access-log line, not one per poll.
+    assert len(james.get("/api/v1/me/export").json()["live_readings"]) == 2
+    log = james.get("/api/v1/me/access-log", params={"limit": 100}).json()["items"]
+    assert sum(e["resource"] == "live heart rate" for e in log) == 1
