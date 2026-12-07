@@ -29,7 +29,7 @@ The first PostgreSQL startup creates the schema and imports the synthetic seed. 
 
 To run the backend tests on PostgreSQL, set `MEDAID_TEST_DATABASE_URL` to a test database with permission to create schemas and run `backend/.venv/bin/python -m pytest backend/tests -q`. The fixture creates and drops its own test schema.
 
-## Import Synthea patient histories into PostgreSQL
+## Import Synthea patient histories
 
 Download the **100 Sample Synthetic Patient Records, CSV** archive from the
 [Synthea downloads page](https://synthetichealth.github.io/downloads.html).
@@ -44,6 +44,21 @@ the database first so it contains the schema and the usual demo accounts.
 ```sh
 backend/.venv/bin/python database/seeds/seed_demo.py
 backend/.venv/bin/python database/imports/import_synthea.py database/raw/synthea
+```
+
+For the SQLite demo, use the existing database instead. This takes precedence
+if `DATABASE_URL` is also set:
+
+```sh
+backend/.venv/bin/python database/imports/import_synthea.py database/raw/synthea --db database/output/medaid.db
+```
+
+Both database options preserve existing accounts and histories, reject missing
+database paths, and roll back the complete import on malformed records. Verify
+the CSV import behavior with:
+
+```sh
+backend/.venv/bin/python -m pytest database/checks/test_import_synthea.py -q
 ```
 
 The output counts newly inserted patients, encounters, and observations. Running
