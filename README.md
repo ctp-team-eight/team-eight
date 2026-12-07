@@ -28,7 +28,7 @@ The demo runs on a free server that sleeps when nobody uses it, so **the first l
 | ![HDL cholesterol with not enough history](docs/screenshots/not-enough-history.png) | ![Find providers with the Medicare filter](docs/screenshots/providers.png) |
 | ![My data with the access log](docs/screenshots/access-log.png) | ![Interactive API docs](docs/screenshots/api-docs.png) |
 
-**All data is synthetic.** There are no real patients: 8 generated patients, 753 lab results, 128 visits and 36 simulated providers, built with a fixed random seed so everyone gets the same data. Provider insurance is labeled "Demo data". The numbers are for education only, not medical advice.
+**The default demo data is synthetic.** It includes 8 generated patients, 753 lab results, 128 visits and 36 simulated providers, built with a fixed random seed so everyone gets the same data. Provider insurance is labeled "Demo data". For a local database, you can [import public CMS provider listings](database/README.md#import-public-cms-providers).
 
 ## Tech stack
 

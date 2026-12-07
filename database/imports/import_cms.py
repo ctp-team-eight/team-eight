@@ -22,20 +22,23 @@ ALIASES = {
 }
 
 
-def read_rows(path, delimiter=","):
+def read_rows(path, required, *, delimiter=",", aliases=None):
     with Path(path).open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream, delimiter=delimiter)
         if reader.fieldnames is None:
             raise ValueError(f"{path}: missing header")
-        reader.fieldnames = [name.strip() for name in reader.fieldnames]
+        aliases = {name.casefold(): alias for name, alias in (aliases or {}).items()}
+        headers = [name.strip().casefold() for name in reader.fieldnames]
+        reader.fieldnames = [aliases.get(name, name) for name in headers]
+        if len(set(reader.fieldnames)) != len(headers):
+            raise ValueError(f"{path}: duplicate column names")
+        missing = required.difference(reader.fieldnames)
+        if missing:
+            raise ValueError(f"{path}: missing columns: {', '.join(sorted(missing))}")
         for row in reader:
             if None in row or None in row.values():
                 raise ValueError(f"{path}:{reader.line_num}: incorrect field count")
-            row = {name: value.strip() for name, value in row.items()}
-            for current, old in ALIASES.items():
-                if current in row:
-                    row[old] = row[current]
-            yield row
+            yield {name: value.strip() for name, value in row.items()}
 
 
 def centroids(path):
@@ -43,14 +46,18 @@ def centroids(path):
         header = stream.readline()
     delimiter = "|" if "|" in header else "\t"
     result = {}
-    for row in read_rows(path, delimiter):
-        zip_code = row["GEOID"]
-        lat, lon = float(row["INTPTLAT"]), float(row["INTPTLONG"])
+    for row in read_rows(path, {"geoid", "intptlat", "intptlong"}, delimiter=delimiter):
+        zip_code = row["geoid"]
+        lat, lon = float(row["intptlat"]), float(row["intptlong"])
         if not re.fullmatch(r"[0-9]{5}", zip_code):
             raise ValueError(f"Invalid ZCTA: {zip_code}")
         if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
             raise ValueError(f"Invalid coordinates for {zip_code}")
+        if zip_code in result:
+            raise ValueError(f"Duplicate ZCTA: {zip_code}")
         result[zip_code] = (lat, lon)
+    if not result:
+        raise ValueError(f"{path}: no ZCTA records")
     return result
 
 
@@ -80,13 +87,22 @@ def import_cms(cms_path, zcta_path, *, url=None, db_path=None, state="NY"):
             execute("""INSERT INTO zip_codes (zip, latitude, longitude) VALUES (?, ?, ?)
                 ON CONFLICT (zip) DO UPDATE SET latitude=excluded.latitude, longitude=excluded.longitude""",
                     (zip_code, lat, lon))
-        for row in read_rows(cms_path):
+        required = {"npi", "frst_nm", "lst_nm", "pri_spec", "adr_ln_1", "cty",
+                    "st", "zip", "ind_assgn"}
+        specialties = {
+            name.casefold(): specialty
+            for specialty, name in execute("SELECT id, name FROM specialties ORDER BY id DESC")
+        }
+        for row in read_rows(cms_path, required, aliases=ALIASES):
             if row["st"].upper() != state.upper():
                 counts["outside_state"] += 1
                 continue
-            npi = row["NPI"]
+            npi = row["npi"]
             if not (re.fullmatch(r"[0-9]{10}", npi) and row["frst_nm"] and row["lst_nm"]
-                    and row["Pri_spec"] and row["adr_ln_1"] and row["cty"]):
+                    and row["pri_spec"] and row["adr_ln_1"] and row["cty"]):
+                counts["invalid_provider"] += 1
+                continue
+            if not re.fullmatch(r"[0-9]{5}(?:-?[0-9]{4})?", row["zip"]):
                 counts["invalid_provider"] += 1
                 continue
             zip_code = row["zip"][:5]
@@ -97,12 +113,14 @@ def import_cms(cms_path, zcta_path, *, url=None, db_path=None, state="NY"):
                 counts["duplicate_npi"] += 1
                 continue
             seen.add(npi)
-            name = row["Pri_spec"].title()
-            existing = execute("SELECT id FROM specialties WHERE LOWER(name) = LOWER(?) ORDER BY id", (name,)).fetchone()
-            specialty = existing[0] if existing else "cms_" + str(uuid5(NAMESPACE_URL, name.casefold()))
-            execute("INSERT INTO specialties (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING",
-                    (specialty, name))
-            fields = (npi, row["frst_nm"], row["lst_nm"], row.get("Cred", ""), specialty,
+            name = row["pri_spec"].title()
+            key = name.casefold()
+            if key not in specialties:
+                specialties[key] = "cms_" + str(uuid5(NAMESPACE_URL, key))
+                execute("INSERT INTO specialties (id, name) VALUES (?, ?) ON CONFLICT (id) DO NOTHING",
+                        (specialties[key], name))
+            specialty = specialties[key]
+            fields = (npi, row["frst_nm"], row["lst_nm"], row.get("cred", ""), specialty,
                       " ".join(filter(None, [row["adr_ln_1"], row.get("adr_ln_2", "")])),
                       row["cty"], row["st"].upper(), zip_code, row.get("phn_numbr", ""),
                       *points[zip_code])

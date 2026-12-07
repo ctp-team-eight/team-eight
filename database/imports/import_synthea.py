@@ -1,10 +1,12 @@
-"""Load an unpacked Synthea CSV export into an initialized MedAid PostgreSQL database."""
+"""Load a Synthea CSV export into an initialized MedAid database."""
 
 import argparse
 import csv
 import json
 import math
 import os
+import sqlite3
+from contextlib import closing
 from datetime import datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, uuid5
@@ -105,10 +107,49 @@ def import_csv(folder, url):
     return counts
 
 
+def import_sqlite(folder, db_path):
+    """Use the same validation and stable IDs as the PostgreSQL importer."""
+    counts = {"non_numeric": 0}
+    # Refuse to create a blank database when a path is mistyped.
+    uri = Path(db_path).resolve().as_uri() + "?mode=rw"
+    with closing(sqlite3.connect(uri, uri=True)) as conn, conn:
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("BEGIN IMMEDIATE")
+        tables = [
+            ("patients", "id first_name last_name birth_date sex zip", patients(folder)),
+            ("encounters", "id patient_id encounter_date encounter_type reason provider_name", encounters(folder)),
+            ("observations", "id patient_id code display_name value unit effective_date", observations(folder, counts)),
+        ]
+        for table, columns, rows in tables:
+            # Table and column names come exclusively from the constants above.
+            conn.execute(f"CREATE TEMP TABLE incoming AS SELECT {','.join(columns.split())} FROM {table} WHERE 0")
+            placeholders = ",".join("?" for _ in columns.split())
+            conn.executemany(f"INSERT INTO incoming VALUES ({placeholders})", rows)
+            if table == "observations":
+                conn.execute("""DELETE FROM incoming WHERE (patient_id, code) IN (
+                    SELECT patient_id, code FROM (
+                        SELECT patient_id, code, unit FROM incoming
+                        UNION ALL
+                        SELECT o.patient_id, o.code, o.unit FROM observations o
+                        JOIN (SELECT DISTINCT patient_id, code FROM incoming) s USING (patient_id, code)
+                    ) GROUP BY patient_id, code HAVING COUNT(DISTINCT unit) > 1
+                )""")
+                counts["mixed_unit_rows"] = conn.execute("SELECT changes()").fetchone()[0]
+            conn.execute(f"INSERT INTO {table} ({','.join(columns.split())}) SELECT * FROM incoming WHERE 1 ON CONFLICT (id) DO NOTHING")
+            counts[table] = conn.execute("SELECT changes()").fetchone()[0]
+            conn.execute("DROP TABLE incoming")
+    return counts
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("csv_directory", type=Path)
+    parser.add_argument("--db", type=Path, help="Import into this existing SQLite database instead of DATABASE_URL")
     args = parser.parse_args()
-    if not os.getenv("DATABASE_URL"):
-        parser.error("Set DATABASE_URL to your initialized PostgreSQL database.")
-    print(json.dumps(import_csv(args.csv_directory, os.environ["DATABASE_URL"]), indent=2))
+    if args.db:
+        result = import_sqlite(args.csv_directory, args.db)
+    elif os.getenv("DATABASE_URL"):
+        result = import_csv(args.csv_directory, os.environ["DATABASE_URL"])
+    else:
+        parser.error("Set DATABASE_URL or provide --db for an initialized SQLite database.")
+    print(json.dumps(result, indent=2))

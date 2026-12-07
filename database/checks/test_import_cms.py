@@ -22,7 +22,7 @@ spec.loader.exec_module(cms)
 
 @pytest.fixture
 def sample(tmp_path):
-    headers = ["NPI", "Provider First Name", "Provider Last Name", "Pri_spec", "Cred",
+    headers = ["NPI", "Provider First Name", "Provider Last Name", "pri_spec", "Cred",
                "adr_ln_1", "adr_ln_2", "City/Town", "State", "ZIP Code",
                "Telephone Number", "ind_assgn"]
     rows = [
@@ -85,7 +85,7 @@ def test_import_repeat_and_search(sample, database):
     assert conn.execute("SELECT address FROM providers WHERE npi='1234567890'").fetchone()[0] == "1 Test St"
     # The existing backend search must recognize both Medicare assignment statuses.
     from app.core.db import Database
-    from app.services.providers import search
+    from app.services.providers import get, search
     if options.get("url"):
         conn.row_factory = psycopg.rows.dict_row
     else:
@@ -94,6 +94,9 @@ def test_import_repeat_and_search(sample, database):
     assert page["total"] == 2
     assert all(p["distance_miles"] == 0 for p in page["items"])
     assert all(p["insurance"][0]["source"] == "cms" for p in page["items"])
+    profile = get(Database(conn), "1234567890")
+    assert profile["specialty"]["name"] == "Cardiology"
+    assert profile["insurance"] == [{"name": "Medicare", "status": "accepts", "source": "cms"}]
 
 
 def test_old_headers_and_unknown_assignment(sample, database):
@@ -101,7 +104,7 @@ def test_old_headers_and_unknown_assignment(sample, database):
     options, conn = database
     cms.import_cms(csv_path, zcta, **options)
     rows[0][-1] = ""
-    write(rows, [cms.ALIASES.get(h, h) for h in headers])
+    write(rows, ["Pri_spec" if h == "pri_spec" else cms.ALIASES.get(h, h) for h in headers])
     cms.import_cms(csv_path, zcta, **options)
     assert conn.execute("SELECT COUNT(*) FROM provider_insurance WHERE npi='1234567890'").fetchone()[0] == 0
 
@@ -123,3 +126,12 @@ def test_centroid_formats_and_invalid_coordinates(sample):
     zcta.write_text("GEOID|INTPTLAT|INTPTLONG\n10001|nan|-73.0\n")
     with pytest.raises(ValueError, match="coordinates"):
         cms.centroids(zcta)
+
+
+def test_missing_required_column_rolls_back(sample, database):
+    csv_path, zcta, write, _, headers = sample
+    options, conn = database
+    write([], headers[:-1])
+    with pytest.raises(ValueError, match="missing columns: ind_assgn"):
+        cms.import_cms(csv_path, zcta, **options)
+    assert conn.execute("SELECT COUNT(*) FROM zip_codes").fetchone()[0] == 0

@@ -29,7 +29,7 @@ The first PostgreSQL startup creates the schema and imports the synthetic seed. 
 
 To run the backend tests on PostgreSQL, set `MEDAID_TEST_DATABASE_URL` to a test database with permission to create schemas and run `backend/.venv/bin/python -m pytest backend/tests -q`. The fixture creates and drops its own test schema.
 
-## Import Synthea patient histories into PostgreSQL
+## Import Synthea patient histories
 
 Download the **100 Sample Synthetic Patient Records, CSV** archive from the
 [Synthea downloads page](https://synthetichealth.github.io/downloads.html).
@@ -44,6 +44,21 @@ the database first so it contains the schema and the usual demo accounts.
 ```sh
 backend/.venv/bin/python database/seeds/seed_demo.py
 backend/.venv/bin/python database/imports/import_synthea.py database/raw/synthea
+```
+
+For the SQLite demo, use the existing database instead. This takes precedence
+if `DATABASE_URL` is also set:
+
+```sh
+backend/.venv/bin/python database/imports/import_synthea.py database/raw/synthea --db database/output/medaid.db
+```
+
+Both database options preserve existing accounts and histories, reject missing
+database paths, and roll back the complete import on malformed records. Verify
+the CSV import behavior with:
+
+```sh
+backend/.venv/bin/python -m pytest database/checks/test_import_synthea.py -q
 ```
 
 The output counts newly inserted patients, encounters, and observations. Running
@@ -61,17 +76,38 @@ MedAid displays the calendar date. Missing clinician names display as
 “Unknown provider”. Imported patients are available through the existing demo
 signup flow. Existing logins keep their original histories.
 
+### Verify the full Synthea sample on SQLite
+
+After unpacking the official CSV sample and installing the backend dependencies
+and engine, run from the repository root:
+
+```sh
+SYNTHEA_CSV_DIR=database/raw/synthea PYTHONPATH=backend backend/.venv/bin/python -m pytest database/checks backend/tests -q
+```
+
+The optional full-sample test creates a temporary seeded database, imports twice,
+checks that accounts are preserved and references are valid, and signs up through
+the API to verify an imported patient's paginated history, visits, exposure, and
+yearly trends. It checks the exposure against an independent trapezoid calculation.
+Without `SYNTHEA_CSV_DIR`, this dataset-dependent test is skipped.
+
+The official CSV sample was verified with 112 patients, 7,548 encounters, and
+53,498 numeric observations inserted. A repeat import inserted zero records.
+It reported 30,790 nonnumeric observations and 1,845 conflicting-unit rows as
+skipped. Raw CSVs and generated databases are not committed.
+
 ## Import public CMS providers
 
 Download and extract these public files into `database/raw/`:
 
 - [CMS National Downloadable File](https://data.cms.gov/provider-data/dataset/mj5m-pzi6), the clinician CSV.
-- [Census Gazetteer files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html), the national ZIP Code Tabulation Areas (ZCTA) text file.
+- [2025 Census Gazetteer files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2025.html), the national ZIP Code Tabulation Areas (ZCTA) ZIP archive.
 
-Initialize the demo database first, then run with the backend Python environment:
+For a new database, run `./run-demo.sh --setup` to initialize it. For an
+existing demo database, run the importer directly with the backend Python environment:
 
 ```sh
-backend/.venv/bin/python database/imports/import_cms.py database/raw/DAC_NationalDownloadableFile.csv database/raw/zcta.txt
+backend/.venv/bin/python database/imports/import_cms.py database/raw/DAC_NationalDownloadableFile.csv database/raw/2025_Gaz_zcta_national.txt
 ```
 
 `DATABASE_URL` selects PostgreSQL. For the existing SQLite demo, append
@@ -84,15 +120,16 @@ first usable row per clinician in file order wins. Reruns update those providers
 without duplicates. Providers absent from a later file remain in the database.
 Rows outside the selected state, invalid provider details, duplicate NPIs, and
 ZIPs without a Census coordinate are counted in the output. Distances use ZCTA
-representative points and are approximate, not office geocodes. ZIPs remain
+representative points and give an approximate distance between ZIP areas. ZIPs remain
 strings, including leading zeros.
 
 Only the CMS individual Medicare assignment indicator is used: `Y` becomes
 `accepts`, `M` becomes `may_accept`, and blank or unknown values make no claim.
-Imported Medicare entries use `source="cms"`. Demo insurance attached to the
-same NPI is removed; unrelated demo providers remain available. The import
-does not change patient histories or account data. A malformed file rolls back
-the whole import, including ZIP updates. Raw files stay out of Git.
+Imported Medicare entries use `source="cms"`. The app includes both statuses
+in the Medicare filter. Confirm coverage with the provider and insurer. Demo
+insurance for a matching NPI is cleared. Other demo listings, patient records,
+and accounts are preserved. A malformed file rolls back the whole import,
+including ZIP updates. Keep downloaded files under `database/raw/`.
 
 Run the focused import checks:
 
