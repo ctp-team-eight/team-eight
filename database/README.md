@@ -28,3 +28,35 @@ Run the SQL check in a second shell with the same connection string. It should r
 The first PostgreSQL startup creates the schema and imports the synthetic seed. Later starts retain data in that database, including new accounts and live readings. Existing local SQLite data stays in its SQLite file. The same `DATABASE_URL` setting selects PostgreSQL in the Docker container.
 
 To run the backend tests on PostgreSQL, set `MEDAID_TEST_DATABASE_URL` to a test database with permission to create schemas and run `backend/.venv/bin/python -m pytest backend/tests -q`. The fixture creates and drops its own test schema.
+
+## Import Synthea patient histories into PostgreSQL
+
+Download the **100 Sample Synthetic Patient Records, CSV** archive from the
+[Synthea downloads page](https://synthetichealth.github.io/downloads.html).
+Extract it under `database/raw/synthea/`. Use the directory containing
+`patients.csv`, `encounters.csv`, and `observations.csv` as the argument.
+Include `providers.csv` to display synthetic clinician names on visits.
+
+From the repository root, use the backend environment created by
+`./run-demo.sh --setup` and set `DATABASE_URL` as described above. Initialize
+the database first so it contains the schema and the usual demo accounts.
+
+```sh
+backend/.venv/bin/python database/seeds/seed_demo.py
+backend/.venv/bin/python database/imports/import_synthea.py database/raw/synthea
+```
+
+The output counts newly inserted patients, encounters, and observations. Running
+the same export again inserts zero new rows. Stable IDs keep imported histories
+separate from the demo seed. Importing adds records and does not refresh or
+delete earlier records. The entire import rolls back if a required file,
+reference, date, or numeric value is invalid.
+
+The importer retains numeric observations for the trend charts and reports
+text results under `non_numeric`. It reports skipped numeric rows under
+`mixed_unit_rows` when one patient's code has conflicting units in the input or
+database. Observation identity uses the patient, encounter, original timestamp,
+code, numeric value, and unit. Identical readings collapse to one record.
+MedAid displays the calendar date. Missing clinician names display as
+“Unknown provider”. Imported patients are available through the existing demo
+signup flow. Existing logins keep their original histories.
