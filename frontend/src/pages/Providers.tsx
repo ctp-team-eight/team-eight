@@ -95,14 +95,14 @@ const Providers = () => {
                         <article className="card provider-card" key={p.npi}>
                            <div className="card-head">
                               <div>
-                                 <h3>{p.name}, {p.credential}</h3>
+                                 <h3>{p.name}{p.credential && `, ${p.credential}`}</h3>
                                  <p className="specialty">{p.specialty.name}</p>
                               </div>
                               {p.distance_miles !== null && <span className="tag">{p.distance_miles} mi</span>}
                            </div>
                            <p className="muted small">
                               {p.address}, {p.city}, {p.state} {p.zip}<br />
-                              {p.phone} · NPI {p.npi}
+                              {p.phone && `${p.phone} · `}NPI {p.npi}
                            </p>
                            <ul className="insurance">
                               {p.insurance.map((i) => (
@@ -110,6 +110,7 @@ const Providers = () => {
                                     <span>{i.name}</span>
                                     <span className="tag">{STATUS_LABEL[i.status]}</span>
                                     {i.source === "demo" && <span className="tag demo">Demo data</span>}
+                                    {i.source === "cms" && <span className="tag">CMS</span>}
                                  </li>
                               ))}
                            </ul>
@@ -119,8 +120,8 @@ const Providers = () => {
                </section>
             )}
             <p className="disclaimer">
-               Provider listings and insurance statuses are simulated for this demo. Always confirm
-               coverage with the provider and your insurer.
+               The demo uses simulated providers by default. CMS listings show Medicare assignment status,
+               and distances are estimated from ZIP codes. Confirm coverage with the provider and your insurer.
             </p>
          </main>
       </div>

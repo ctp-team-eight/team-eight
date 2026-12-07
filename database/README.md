@@ -95,3 +95,47 @@ The official CSV sample was verified with 112 patients, 7,548 encounters, and
 53,498 numeric observations inserted. A repeat import inserted zero records.
 It reported 30,790 nonnumeric observations and 1,845 conflicting-unit rows as
 skipped. Raw CSVs and generated databases are not committed.
+
+## Import public CMS providers
+
+Download and extract these public files into `database/raw/`:
+
+- [CMS National Downloadable File](https://data.cms.gov/provider-data/dataset/mj5m-pzi6), the clinician CSV.
+- [2025 Census Gazetteer files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.2025.html), the national ZIP Code Tabulation Areas (ZCTA) ZIP archive.
+
+For a new database, run `./run-demo.sh --setup` to initialize it. For an
+existing demo database, run the importer directly with the backend Python environment:
+
+```sh
+backend/.venv/bin/python database/imports/import_cms.py database/raw/DAC_NationalDownloadableFile.csv database/raw/2025_Gaz_zcta_national.txt
+```
+
+`DATABASE_URL` selects PostgreSQL. For the existing SQLite demo, append
+`--db database/output/medaid.db`. New York is the default; `--state NJ` selects
+another state. The importer accepts current CMS column names and older
+abbreviated names, plus tab-delimited or pipe-delimited Census files.
+
+The current schema holds one address and one primary specialty per NPI, so the
+first usable row per clinician in file order wins. Reruns update those providers
+without duplicates. Providers absent from a later file remain in the database.
+Rows outside the selected state, invalid provider details, duplicate NPIs, and
+ZIPs without a Census coordinate are counted in the output. Distances use ZCTA
+representative points and give an approximate distance between ZIP areas. ZIPs remain
+strings, including leading zeros.
+
+Only the CMS individual Medicare assignment indicator is used: `Y` becomes
+`accepts`, `M` becomes `may_accept`, and blank or unknown values make no claim.
+Imported Medicare entries use `source="cms"`. The app includes both statuses
+in the Medicare filter. Confirm coverage with the provider and insurer. Demo
+insurance for a matching NPI is cleared. Other demo listings, patient records,
+and accounts are preserved. A malformed file rolls back the whole import,
+including ZIP updates. Keep downloaded files under `database/raw/`.
+
+Run the focused import checks:
+
+```sh
+backend/.venv/bin/python -m pytest database/checks/test_import_cms.py -q
+```
+
+They use temporary SQLite databases by default. Set `MEDAID_TEST_DATABASE_URL`
+to run the same checks in isolated PostgreSQL schemas.

@@ -69,6 +69,6 @@ cd engine && ../backend/.venv/bin/pip install -q ".[test]" && ../backend/.venv/b
 ## Demo shortcuts (not production-ready yet)
 
 - SQLite is the default, so a local demo can run without a database server.
-- Providers and insurance are simulated. The real CMS import is still to do.
+- The default demo seed uses simulated providers and insurance. Local databases can also [import public CMS providers](database/README.md#import-public-cms-providers).
 - Login throttling is kept in memory, which works for a single server only.
 - The hosted demo (Render free plan) sleeps after 15 minutes without visitors. Its default SQLite database resets on restart.
