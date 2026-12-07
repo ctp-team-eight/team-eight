@@ -60,3 +60,45 @@ code, numeric value, and unit. Identical readings collapse to one record.
 MedAid displays the calendar date. Missing clinician names display as
 “Unknown provider”. Imported patients are available through the existing demo
 signup flow. Existing logins keep their original histories.
+
+## Import public CMS providers
+
+Download and extract these public files into `database/raw/`:
+
+- [CMS National Downloadable File](https://data.cms.gov/provider-data/dataset/mj5m-pzi6), the clinician CSV.
+- [Census Gazetteer files](https://www.census.gov/geographies/reference-files/time-series/geo/gazetteer-files.html), the national ZIP Code Tabulation Areas (ZCTA) text file.
+
+Initialize the demo database first, then run with the backend Python environment:
+
+```sh
+backend/.venv/bin/python database/imports/import_cms.py database/raw/DAC_NationalDownloadableFile.csv database/raw/zcta.txt
+```
+
+`DATABASE_URL` selects PostgreSQL. For the existing SQLite demo, append
+`--db database/output/medaid.db`. New York is the default; `--state NJ` selects
+another state. The importer accepts current CMS column names and older
+abbreviated names, plus tab-delimited or pipe-delimited Census files.
+
+The current schema holds one address and one primary specialty per NPI, so the
+first usable row per clinician in file order wins. Reruns update those providers
+without duplicates. Providers absent from a later file remain in the database.
+Rows outside the selected state, invalid provider details, duplicate NPIs, and
+ZIPs without a Census coordinate are counted in the output. Distances use ZCTA
+representative points and are approximate, not office geocodes. ZIPs remain
+strings, including leading zeros.
+
+Only the CMS individual Medicare assignment indicator is used: `Y` becomes
+`accepts`, `M` becomes `may_accept`, and blank or unknown values make no claim.
+Imported Medicare entries use `source="cms"`. Demo insurance attached to the
+same NPI is removed; unrelated demo providers remain available. The import
+does not change patient histories or account data. A malformed file rolls back
+the whole import, including ZIP updates. Raw files stay out of Git.
+
+Run the focused import checks:
+
+```sh
+backend/.venv/bin/python -m pytest database/checks/test_import_cms.py -q
+```
+
+They use temporary SQLite databases by default. Set `MEDAID_TEST_DATABASE_URL`
+to run the same checks in isolated PostgreSQL schemas.
