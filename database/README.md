@@ -75,3 +75,23 @@ code, numeric value, and unit. Identical readings collapse to one record.
 MedAid displays the calendar date. Missing clinician names display as
 “Unknown provider”. Imported patients are available through the existing demo
 signup flow. Existing logins keep their original histories.
+
+### Verify the full Synthea sample on SQLite
+
+After unpacking the official CSV sample and installing the backend dependencies
+and engine, run from the repository root:
+
+```sh
+SYNTHEA_CSV_DIR=database/raw/synthea PYTHONPATH=backend backend/.venv/bin/python -m pytest database/checks backend/tests -q
+```
+
+The optional full-sample test creates a temporary seeded database, imports twice,
+checks that accounts are preserved and references are valid, and signs up through
+the API to verify an imported patient's paginated history, visits, exposure, and
+yearly trends. It checks the exposure against an independent trapezoid calculation.
+Without `SYNTHEA_CSV_DIR`, this dataset-dependent test is skipped.
+
+The official CSV sample was verified with 112 patients, 7,548 encounters, and
+53,498 numeric observations inserted. A repeat import inserted zero records.
+It reported 30,790 nonnumeric observations and 1,845 conflicting-unit rows as
+skipped. Raw CSVs and generated databases are not committed.
