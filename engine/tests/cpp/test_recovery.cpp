@@ -331,6 +331,40 @@ TEST_CASE("find_recovery ignores bumps during a slow recovery") {
     CHECK(r.fit.tau == Approx(20.0).epsilon(0.2));
 }
 
+TEST_CASE("find_recovery accepts a recording that starts at the peak") {
+    // The strap was connected after the exercise: the first reading is the highest.
+    const Session s = make_session(75.0, 140.0, 30.0, 0, 0, 150, 1.0, 13);
+    const auto w = medaid::find_recovery(s.t, s.y);
+    REQUIRE(w.has_value());
+    CHECK(w->at_start);
+    CHECK(w->peak_time < 5.0);
+    const medaid::RecoveryResult r = medaid::analyze_recovery(s.t, s.y);
+    CHECK(r.fit.tau == Approx(30.0).epsilon(0.12));
+    CHECK(r.fit.rest == Approx(75.0).margin(3.0));
+
+    // A peak after a full recorded climb is not at_start.
+    const Session full = make_session(70.0, 130.0, 35.0, 60, 40, 60, 1.0, 14);
+    const auto w2 = medaid::find_recovery(full.t, full.y);
+    REQUIRE(w2.has_value());
+    CHECK_FALSE(w2->at_start);
+}
+
+TEST_CASE("find_recovery doesn't call a noisy resting start a peak") {
+    const Session s = make_session(72.0, 72.0, 30.0, 150, 0, 0, 2.5, 15);
+    CHECK_FALSE(medaid::find_recovery(s.t, s.y).has_value());
+}
+
+TEST_CASE("find_recovery treats the end of a gap like the start of a recording") {
+    // Resting, then the strap is off for a minute (exercise happened then), and it comes
+    // back on at the peak. The resting readings before the gap don't count as the climb.
+    Session s = make_session(72.0, 72.0, 30.0, 40, 0, 0, 1.0, 16);
+    s = make_session(72.0, 135.0, 30.0, 0, 0, 120, 1.0, 17, s.t.back() + 60.0, s);
+    const auto w = medaid::find_recovery(s.t, s.y);
+    REQUIRE(w.has_value());
+    CHECK(w->at_start);
+    CHECK(w->peak_time == Approx(100.0).margin(3.0));
+}
+
 TEST_CASE("find_recovery reports a new bout of exercise as just started") {
     Session s = make_session(70.0, 130.0, 30.0, 40, 30, 50, 1.0, 6);
     const double t = s.t.back();

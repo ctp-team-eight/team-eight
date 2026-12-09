@@ -128,7 +128,8 @@ NB_MODULE(_core, m) {
         .def_ro("end_index", &medaid::RecoveryWindow::end_index)
         .def_ro("peak_time", &medaid::RecoveryWindow::peak_time)
         .def_ro("peak_value", &medaid::RecoveryWindow::peak_value)
-        .def_ro("duration", &medaid::RecoveryWindow::duration);
+        .def_ro("duration", &medaid::RecoveryWindow::duration)
+        .def_ro("at_start", &medaid::RecoveryWindow::at_start);
 
     nb::class_<medaid::RecoveryResult>(m, "RecoveryResult")
         .def_ro("window", &medaid::RecoveryResult::window)

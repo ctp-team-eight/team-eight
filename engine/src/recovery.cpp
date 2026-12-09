@@ -68,16 +68,12 @@ std::optional<RecoveryWindow> locate(const Prepared& p, const RecoveryOptions& o
             continue;
         }
 
-        // Prominence: it must rise at least min_rise above the lowest point before it.
-        // Look back only until the heart rate was higher than this peak (or lookback runs
-        // out), so a small bump during a slow recovery, still far above the resting rate,
-        // never counts as a new bout of exercise.
-        double valley = s[i];
-        for (std::size_t j = i; j-- > 0 && t[i] - t[j] <= o.lookback && s[j] <= s[i];) {
-            valley = std::min(valley, s[j]);
-        }
-        if (s[i] - valley < o.min_rise) {
-            continue;
+        // Where the recording before this reading starts: the beginning of the data, or the
+        // end of the last gap longer than max_fit_gap (the strap was off long enough for
+        // anything to happen). Shorter gaps count as continuous, as in the recovery window.
+        std::size_t start = i;
+        while (start > 0 && t[start] - t[start - 1] <= o.max_fit_gap) {
+            --start;
         }
 
         // The window runs until max_duration, a gap longer than max_fit_gap, or the start of
@@ -91,7 +87,25 @@ std::optional<RecoveryWindow> locate(const Prepared& p, const RecoveryOptions& o
             lowest = std::min(lowest, s[end]);
             ++end;
         }
-        return RecoveryWindow{i, end, t[i], s[i], t[end - 1] - t[i]};
+
+        // Prominence: it must rise at least min_rise above the lowest point before it.
+        // Look back only until the heart rate was higher than this peak (or lookback runs
+        // out), so a small bump during a slow recovery, still far above the resting rate,
+        // never counts as a new bout of exercise.
+        //
+        // If the recording starts at the peak (someone exercised, then connected the strap),
+        // there is no climb to see. Then the peak counts if the heart rate falls at least
+        // min_rise after it, and at_start says the real peak may have been earlier.
+        const bool at_start = t[i] - t[start] < o.peak_halfwidth;
+        double valley = s[i];
+        for (std::size_t j = i; j-- > start && t[i] - t[j] <= o.lookback && s[j] <= s[i];) {
+            valley = std::min(valley, s[j]);
+        }
+        const double prominence = at_start ? s[i] - lowest : s[i] - valley;
+        if (prominence < o.min_rise) {
+            continue;
+        }
+        return RecoveryWindow{i, end, t[i], s[i], t[end - 1] - t[i], at_start};
     }
     return std::nullopt;
 }

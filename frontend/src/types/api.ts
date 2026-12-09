@@ -119,6 +119,7 @@ export interface LiveRecovery {
    peak_at: string | null;
    peak_bpm: number | null;
    seconds_since_peak: number | null;
+   peak_at_start: boolean;
    resting_bpm: number | null;
    resting_bpm_se: number | null;
    amplitude_bpm: number | null;

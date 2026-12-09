@@ -49,6 +49,7 @@ All data is synthetic. Re-running the script resets the default SQLite database.
 - **The pipeline, all in C++:** Hampel filter for spikes → gap detection → moving average to find the peak (the latest point that stands at least 15 bpm above the valley before it) → Levenberg–Marquardt fit of HR(t) = rest + A·e^(−t/τ) → standard errors from the covariance matrix.
 - **Why a fit can cross a gap but the average can't:** the trapezoid rule would draw a straight line across a gap and count data that was never measured. A least-squares fit only uses the readings that exist.
 - **How we know it's right:** the fit lands on the same minimum as SciPy's `curve_fit`; over 300 noisy simulated recoveries the true τ falls inside ±2 standard errors about 95% of the time; on 200 messy sensor sessions (values held for seconds, 5 s lag, spikes, dropouts) the median error in τ is about 6%.
+- **If the strap was connected after exercising:** the recording starts at the peak, with no climb before it. The engine then counts the peak if the heart rate falls at least 15 bpm after it, and the page notes that the real peak may have been earlier. For an exact result, connect first, rest about 20 seconds, then exercise.
 - **When it says "keep still":** early in a slow recovery the readings look like a straight line, so τ can't be pinned down yet. Instead of showing a meaningless number, the engine waits until the standard error is under half of τ.
 
 ## How it's built

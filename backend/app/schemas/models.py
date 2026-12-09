@@ -159,6 +159,7 @@ class LiveRecovery(BaseModel):
     peak_at: str | None = None
     peak_bpm: float | None = None
     seconds_since_peak: float | None = None
+    peak_at_start: bool = False  # the recording starts at the peak: the climb wasn't recorded
     # The fitted curve: bpm(t) = resting_bpm + amplitude_bpm * exp(-t / tau_seconds)
     resting_bpm: float | None = None
     resting_bpm_se: float | None = None  # standard errors: how sure the fit is
