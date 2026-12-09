@@ -1,5 +1,6 @@
 import { useContext } from "react";
 import { Link } from "react-router";
+import SiteHeader from "../components/SiteHeader";
 import { AuthContext } from "../context/AuthContext";
 
 import "./Landing.css";
@@ -16,36 +17,7 @@ const Landing = () => {
 
    return (
       <div className="landing-page">
-         <header className="landing-header">
-            <div className="landing-nav">
-               <Link className="brand" to="/" aria-label="MedAid home">
-                  <span>MedAid</span>
-               </Link>
-
-               <nav className="navbar" aria-label="Primary navigation">
-                  <Link to="/about">About us</Link>
-                  {/* <a href="#services">Services</a>
-                  <a href="#care">Why MedAid</a> */}
-               </nav>
-
-               <div className="user-actions">
-                  {isLoading ? null : isAuthenticated ? (
-                     <Link className="nav-button nav-button-primary" to="/dashboard">
-                        Dashboard
-                     </Link>
-                  ) : (
-                     <>
-                        <Link className="nav-button nav-button-text" to="/login">
-                           Log in
-                        </Link>
-                        <Link className="nav-button nav-button-primary" to="/signup">
-                           Get started
-                        </Link>
-                     </>
-                  )}
-               </div>
-            </div>
-         </header>
+         <SiteHeader />
 
          <main>
             <section className="landing-main" aria-labelledby="hero-title">
