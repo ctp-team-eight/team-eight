@@ -138,12 +138,52 @@ class LiveReading(BaseModel):
     source: Literal["strap", "simulated"]
 
 
+class LiveChartPoint(BaseModel):
+    recorded_at: str
+    bpm: int  # after cleaning: what the engine uses
+    segment: int  # readings in different segments have a gap between them: don't join them
+    spike_bpm: int | None = None  # the raw value, if the engine removed it as a sensor spike
+
+
+class LiveCurvePoint(BaseModel):
+    recorded_at: str
+    bpm: float
+
+
+class LiveRecovery(BaseModel):
+    """Heart-rate recovery after the most recent exercise peak, from the C++ engine."""
+    # no_exercise: no peak yet. in_progress: a peak, but less than needed_seconds after it.
+    # unclear: enough time, but the readings don't show a clean fall. ok: fitted.
+    status: Literal["no_exercise", "in_progress", "unclear", "ok"]
+    needed_seconds: float
+    peak_at: str | None = None
+    peak_bpm: float | None = None
+    seconds_since_peak: float | None = None
+    # The fitted curve: bpm(t) = resting_bpm + amplitude_bpm * exp(-t / tau_seconds)
+    resting_bpm: float | None = None
+    resting_bpm_se: float | None = None  # standard errors: how sure the fit is
+    amplitude_bpm: float | None = None
+    tau_seconds: float | None = None
+    tau_seconds_se: float | None = None
+    hrr60: float | None = None  # drop in the first 60 s, from the fitted curve
+    hrr60_measured: float | None = None  # the same, measured, once 60 s have passed
+    r_squared: float | None = None
+    rmse: float | None = None
+    n_points: int | None = None
+    iterations: int | None = None
+    curve: list[LiveCurvePoint] = []
+
+
 class LiveSummary(BaseModel):
     status: Literal["ok", "insufficient_data"]
     window_minutes: int
     n_points: int
     latest: LiveReading | None
-    duration_minutes: float | None
-    time_weighted_average: float | None  # from the C++ engine (trapezoid rule)
+    duration_minutes: float | None  # time covered by readings, gaps left out
+    time_weighted_average: float | None  # from the C++ engine (trapezoid rule, gaps skipped)
     simple_average: float | None  # plain mean of readings, to compare against
-    readings: list[LiveReading]
+    gap_seconds: float  # a silence longer than this is a gap (the strap lost contact)
+    gaps: int  # gaps skipped in this session
+    spikes_removed: int  # sensor spikes the Hampel filter replaced
+    readings: list[LiveChartPoint]
+    recovery: LiveRecovery

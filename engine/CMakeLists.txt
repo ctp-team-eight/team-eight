@@ -12,7 +12,8 @@ endif()
 
 option(MEDAID_BUILD_TESTS "Build the C++ unit tests" OFF)
 
-add_library(medaid_core STATIC src/series.cpp src/integrate.cpp src/interpolate.cpp)
+add_library(medaid_core STATIC src/series.cpp src/integrate.cpp src/interpolate.cpp
+            src/signal.cpp src/fit.cpp src/recovery.cpp)
 target_include_directories(medaid_core PUBLIC include)
 target_compile_options(medaid_core PRIVATE -Wall -Wextra -Wpedantic)
 
@@ -37,7 +38,7 @@ if(MEDAID_BUILD_TESTS)
   FetchContent_MakeAvailable(Catch2)
 
   enable_testing()
-  add_executable(engine_tests tests/cpp/test_engine.cpp)
+  add_executable(engine_tests tests/cpp/test_engine.cpp tests/cpp/test_recovery.cpp)
   target_link_libraries(engine_tests PRIVATE medaid_core Catch2::Catch2WithMain)
   add_test(NAME engine_tests COMMAND engine_tests)
 endif()

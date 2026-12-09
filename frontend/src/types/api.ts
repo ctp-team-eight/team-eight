@@ -101,6 +101,38 @@ export interface LiveReading {
    source: "strap" | "simulated";
 }
 
+export interface LiveChartPoint {
+   recorded_at: string;
+   bpm: number;
+   segment: number; // points in different segments have a gap between them
+   spike_bpm: number | null; // the raw value, if the engine removed it as a sensor spike
+}
+
+export interface LiveCurvePoint {
+   recorded_at: string;
+   bpm: number;
+}
+
+export interface LiveRecovery {
+   status: "no_exercise" | "in_progress" | "unclear" | "ok";
+   needed_seconds: number;
+   peak_at: string | null;
+   peak_bpm: number | null;
+   seconds_since_peak: number | null;
+   resting_bpm: number | null;
+   resting_bpm_se: number | null;
+   amplitude_bpm: number | null;
+   tau_seconds: number | null;
+   tau_seconds_se: number | null;
+   hrr60: number | null;
+   hrr60_measured: number | null;
+   r_squared: number | null;
+   rmse: number | null;
+   n_points: number | null;
+   iterations: number | null;
+   curve: LiveCurvePoint[];
+}
+
 export interface LiveSummary {
    status: "ok" | "insufficient_data";
    window_minutes: number;
@@ -109,5 +141,9 @@ export interface LiveSummary {
    duration_minutes: number | null;
    time_weighted_average: number | null;
    simple_average: number | null;
-   readings: LiveReading[];
+   gap_seconds: number;
+   gaps: number;
+   spikes_removed: number;
+   readings: LiveChartPoint[];
+   recovery: LiveRecovery;
 }

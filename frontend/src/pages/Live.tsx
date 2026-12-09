@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "../api/axios";
 import { errorMessage } from "../api/errors";
 import LiveChart from "../components/LiveChart";
+import RecoveryCard from "../components/RecoveryCard";
 import SiteHeader from "../components/SiteHeader";
 import { bluetoothSupported, connectHeartRateStrap, type Strap } from "../live/heartRate";
+import { createSimulator, type SimPhase } from "../live/simulate";
 import type { LiveSummary } from "../types/api";
 
 import "./Pages.css";
@@ -26,6 +28,7 @@ const Live = () => {
    const [strapName, setStrapName] = useState<string | null>(null);
    const [error, setError] = useState<string | null>(null);
    const [cleared, setCleared] = useState(false);
+   const [simPhase, setSimPhase] = useState<SimPhase | null>(null);
    const strap = useRef<Strap | null>(null);
    const simTimer = useRef<number | null>(null);
    const lastSent = useRef(0);
@@ -63,6 +66,7 @@ const Live = () => {
       strap.current = null;
       if (simTimer.current !== null) window.clearInterval(simTimer.current);
       simTimer.current = null;
+      setSimPhase(null);
       setMode("idle");
    }, []);
 
@@ -94,20 +98,20 @@ const Live = () => {
       }
    }
 
-   // Made-up readings for when there's no strap: about 20 s resting, then 20 s of
-   // exercise, and so on, so the line visibly climbs and falls.
+   // Made-up readings for when there's no strap: rest, exercise, then an exponential
+   // recovery, so the engine has a recovery to measure (see live/simulate.ts).
    function simulate() {
       stop();
       setError(null);
       setCleared(false);
-      const start = Date.now();
-      let bpm = 72;
-      simTimer.current = window.setInterval(() => {
-         const exercising = Math.floor((Date.now() - start) / 20_000) % 2 === 1;
-         const target = exercising ? 118 : 72;
-         bpm += (target - bpm) * 0.18 + (Math.random() - 0.5) * 4;
-         send(Math.round(bpm), "simulated");
-      }, SEND_MS);
+      const next = createSimulator();
+      const tick = () => {
+         const reading = next();
+         setSimPhase(reading.phase);
+         send(reading.bpm, "simulated");
+      };
+      tick();
+      simTimer.current = window.setInterval(tick, SEND_MS);
       setMode("simulating");
    }
 
@@ -141,8 +145,9 @@ const Live = () => {
                <h1>Live heart rate</h1>
                <p className="muted">
                   Readings from a Bluetooth heart-rate strap go from your browser to our server
-                  about once a second. Every {POLL_MS / 1000} seconds the C++ engine recalculates
-                  the time-weighted average over the whole session.
+                  about once a second. Every {POLL_MS / 1000} seconds the C++ engine cleans the
+                  signal, recalculates the time-weighted average, and measures how fast your heart
+                  rate recovers after exercise.
                </p>
             </section>
 
@@ -152,7 +157,7 @@ const Live = () => {
                      <>
                         <span className="live-status">
                            <span className="live-dot" aria-hidden="true" />
-                           {mode === "strap" ? `Connected to ${strapName}` : "Simulating readings"}
+                           {mode === "strap" ? `Connected to ${strapName}` : `Simulating: ${simPhase ?? "starting"}`}
                         </span>
                         <button className="secondary-cta" type="button" onClick={stop}>
                            {mode === "strap" ? "Disconnect" : "Stop"}
@@ -201,7 +206,18 @@ const Live = () => {
 
                {summary && summary.readings.length > 0 ? (
                   <>
-                     <LiveChart readings={summary.readings} timeWeightedAverage={summary.time_weighted_average} />
+                     <LiveChart readings={summary.readings} timeWeightedAverage={summary.time_weighted_average}
+                        curve={summary.recovery.curve} peakAt={summary.recovery.peak_at} />
+                     <p className="chart-caption muted small">
+                        {summary.recovery.curve.length > 0 && (
+                           <><span className="legend-fit" aria-hidden="true" /> Recovery curve fitted by the engine. </>
+                        )}
+                        Signal cleaning: {summary.spikes_removed} sensor{" "}
+                        {summary.spikes_removed === 1 ? "spike" : "spikes"} removed
+                        {summary.spikes_removed > 0 && <> (<span className="legend-spike">×</span>)</>}, {summary.gaps}{" "}
+                        {summary.gaps === 1 ? "gap" : "gaps"} skipped (no readings for over{" "}
+                        {summary.gap_seconds} s, so the strap was off).
+                     </p>
                      {!ok && (
                         <p className="muted small">
                            Waiting for at least 3 readings before calculating an average…
@@ -217,7 +233,7 @@ const Live = () => {
                {ok && summary && (
                   <div className="stats">
                      <div className="stat">
-                        <span>Time-weighted average (C++ engine)</span>
+                        <span>Time-weighted average (C++ engine, gaps skipped)</span>
                         <strong>{summary.time_weighted_average} bpm</strong>
                      </div>
                      <div className="stat">
@@ -235,6 +251,8 @@ const Live = () => {
                   For education only. These numbers are not a diagnosis or medical advice.
                </p>
             </section>
+
+            {summary && summary.readings.length > 0 && <RecoveryCard recovery={summary.recovery} />}
          </main>
       </div>
    );

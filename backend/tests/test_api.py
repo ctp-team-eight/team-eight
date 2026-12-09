@@ -1,6 +1,7 @@
 """API tests against a freshly seeded copy of the demo database."""
 
 import importlib.util
+import math
 import os
 from pathlib import Path
 from uuid import uuid4
@@ -187,11 +188,11 @@ def test_live_summary_uses_engine(app, monkeypatch):
 
     c = login(app, "james@medaid.test")
     c.delete("/api/v1/me/live/readings")
-    # Readings 0, 1 and 3 minutes in: 60 -> 80 -> 80 bpm. A plain mean says 73.3, but
+    # Readings 0, 1 and 3 seconds in: 60 -> 80 -> 80 bpm. A plain mean says 73.3, but
     # 80 bpm lasted twice as long, so the trapezoid rule gives (70*1 + 80*2) / 3 = 76.7.
     start = datetime.now(timezone.utc) - timedelta(minutes=5)
-    for minute, bpm in [(0, 60), (1, 80), (3, 80)]:
-        monkeypatch.setattr(live, "_now", lambda m=minute: start + timedelta(minutes=m))
+    for second, bpm in [(0, 60), (1, 80), (3, 80)]:
+        monkeypatch.setattr(live, "_now", lambda s=second: start + timedelta(seconds=s))
         assert c.post("/api/v1/me/live/readings", json={"bpm": bpm, "source": "simulated"}).status_code == 201
     monkeypatch.setattr(live, "_now", lambda: start + timedelta(minutes=5))
 
@@ -199,7 +200,8 @@ def test_live_summary_uses_engine(app, monkeypatch):
     assert body["status"] == "ok" and body["n_points"] == 3
     assert body["time_weighted_average"] == pytest.approx(76.7, abs=0.05)
     assert body["simple_average"] == pytest.approx(73.3, abs=0.05)
-    assert body["duration_minutes"] == 3 and body["latest"]["bpm"] == 80
+    assert body["duration_minutes"] == 0.05 and body["latest"]["bpm"] == 80
+    assert body["gaps"] == 0 and body["recovery"]["status"] == "no_exercise"
 
     assert c.post("/api/v1/me/live/readings", json={"bpm": 300}).status_code == 422
     assert c.delete("/api/v1/me/live/readings").status_code == 204
@@ -249,4 +251,111 @@ def test_live_chart_is_thinned_but_averages_use_every_reading(app, monkeypatch):
     assert body["n_points"] == 1500 and body["duration_minutes"] == pytest.approx(24.98, abs=0.01)
     assert len(body["readings"]) <= live.MAX_CHART_POINTS
     assert body["simple_average"] == 70 and body["latest"]["bpm"] == 80
+    c.delete("/api/v1/me/live/readings")
+
+
+def _post_session(c, live, monkeypatch, start, values):
+    """Post one reading a second, with the server clock pinned to each reading's time."""
+    from datetime import timedelta
+
+    for second, bpm in values:
+        monkeypatch.setattr(live, "_now", lambda s=second: start + timedelta(seconds=s))
+        assert c.post("/api/v1/me/live/readings",
+                      json={"bpm": round(bpm), "source": "simulated"}).status_code == 201
+
+
+def _exercise(rest_s=60, exercise_s=40, recovery_s=120, tau=35.0):
+    """Rest at 70, climb to 130, then recover with time constant tau, with a small wobble."""
+    values, s = [], 0
+    for _ in range(rest_s):
+        values.append((s, 70 + (s % 3) - 1)); s += 1
+    for k in range(1, exercise_s + 1):
+        values.append((s, 70 + 60 * k / exercise_s)); s += 1
+    for k in range(1, recovery_s + 1):
+        values.append((s, 70 + 60 * math.exp(-k / tau) + (k % 3) - 1)); s += 1
+    return values
+
+
+def test_live_recovery_is_measured_after_exercise(app, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "maria@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    start = datetime.now(timezone.utc) - timedelta(minutes=10)
+    _post_session(c, live, monkeypatch, start, _exercise())
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(seconds=230))
+
+    body = c.get("/api/v1/me/live").json()
+    r = body["recovery"]
+    assert r["status"] == "ok"
+    assert r["tau_seconds"] == pytest.approx(35, rel=0.15)
+    assert r["hrr60"] == pytest.approx(60 * (1 - math.exp(-60 / 35)), abs=5)
+    assert r["hrr60_measured"] == pytest.approx(r["hrr60"], abs=5)
+    assert r["resting_bpm"] == pytest.approx(70, abs=4) and r["r_squared"] > 0.9
+    assert r["peak_bpm"] == pytest.approx(130, abs=5)
+    # The curve starts at the peak and stays within the readings it was fitted to.
+    assert r["curve"][0]["recorded_at"] == r["peak_at"]
+    assert r["curve"][-1]["recorded_at"] <= body["latest"]["recorded_at"]
+    assert body["gaps"] == 0 and {p["segment"] for p in body["readings"]} == {0}
+    c.delete("/api/v1/me/live/readings")
+
+
+def test_live_spikes_are_removed_and_marked(app, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "maria@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    start = datetime.now(timezone.utc) - timedelta(minutes=10)
+    _post_session(c, live, monkeypatch, start,
+                  [(s, 160 if s == 15 else 70 + s % 2) for s in range(30)])  # one sensor spike
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(seconds=40))
+
+    body = c.get("/api/v1/me/live").json()
+    assert body["spikes_removed"] == 1
+    marked = [p for p in body["readings"] if p["spike_bpm"] is not None]
+    assert [p["spike_bpm"] for p in marked] == [160] and marked[0]["bpm"] in (70, 71)
+    assert body["time_weighted_average"] == pytest.approx(70.5, abs=0.2)  # the spike is ignored
+    assert body["simple_average"] > 73  # a plain mean is pulled up by it
+    c.delete("/api/v1/me/live/readings")
+
+
+def test_live_recovery_waits_for_enough_data(app, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "maria@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    start = datetime.now(timezone.utc) - timedelta(minutes=10)
+    _post_session(c, live, monkeypatch, start, _exercise(recovery_s=10))
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(seconds=120))
+
+    r = c.get("/api/v1/me/live").json()["recovery"]
+    assert r["status"] == "in_progress" and r["seconds_since_peak"] < r["needed_seconds"]
+    assert r["tau_seconds"] is None and r["curve"] == []
+    c.delete("/api/v1/me/live/readings")
+
+
+def test_live_average_skips_gaps(app, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "maria@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    start = datetime.now(timezone.utc) - timedelta(minutes=10)
+    # 20 s at 60 bpm, then the strap is off for 2 minutes, then 20 s at 90 bpm.
+    _post_session(c, live, monkeypatch, start,
+                  [(s, 60) for s in range(20)] + [(s, 90) for s in range(140, 160)])
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(seconds=170))
+
+    body = c.get("/api/v1/me/live").json()
+    assert body["gaps"] == 1
+    assert body["time_weighted_average"] == pytest.approx(75, abs=0.1)
+    assert body["duration_minutes"] == pytest.approx(38 / 60, abs=0.01)  # the gap isn't counted
+    assert {p["segment"] for p in body["readings"]} == {0, 1}
     c.delete("/api/v1/me/live/readings")

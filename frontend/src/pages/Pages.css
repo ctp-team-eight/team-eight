@@ -505,6 +505,76 @@ button.primary-cta {
    color: var(--muted);
 }
 
+/* ---- heart-rate recovery */
+
+.trend-chart .fit-line {
+   fill: none;
+   stroke: #d9822b;
+   stroke-width: 3;
+   stroke-linejoin: round;
+   stroke-linecap: round;
+}
+
+.trend-chart .peak-marker {
+   fill: #ffffff;
+   stroke: #d9822b;
+   stroke-width: 3;
+}
+
+.trend-chart .peak-label {
+   fill: #b5651d;
+   font-size: 13px;
+   font-weight: 750;
+}
+
+.trend-chart .spike-marker path {
+   stroke: #c0392b;
+   stroke-width: 2.5;
+   stroke-linecap: round;
+}
+
+.legend-spike {
+   color: #c0392b;
+   font-weight: 800;
+}
+
+.legend-fit {
+   display: inline-block;
+   width: 18px;
+   height: 3px;
+   margin-right: 4px;
+   vertical-align: middle;
+   border-radius: 2px;
+   background: #d9822b;
+}
+
+.recovery-step {
+   margin: 8px 0 0;
+   padding: 14px 16px;
+   border-radius: 12px;
+   background: var(--pale-blue);
+   color: var(--navy);
+}
+
+.recovery-step .bar-track {
+   margin-top: 10px;
+}
+
+.stat-highlight {
+   background: #fdf1e5;
+}
+
+.stat-highlight strong {
+   color: #b5651d;
+}
+
+.formula {
+   margin: 16px 0 6px;
+   font-family: var(--mono);
+   font-size: 15px;
+   color: var(--navy);
+}
+
 /* ---- providers */
 
 .search-form {
