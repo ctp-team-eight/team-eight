@@ -61,6 +61,21 @@ The website asks the backend for data. The backend gets it from the database, ca
 
 The engine is tested in C++ (Catch2, also under AddressSanitizer and UndefinedBehaviorSanitizer) and in Python, against SciPy. The curve fit lands on the same minimum as SciPy's `curve_fit`, and its error bars contain the true value about 95% of the time. See [engine/README.md](engine/README.md#heart-rate-recovery).
 
+## Background and references
+
+**Why heart-rate recovery.** After exercise the heart slows down as the vagus nerve switches back on. In about 2,400 adults, a fall of 12 bpm or less in the first minute after a treadmill test predicted higher mortality (Cole et al., 1999), and a later meta-analysis confirmed the link (Qiu et al., 2017). Imai et al. (1994) measured the *time constant* of the fall instead of a single difference, and found it faster in athletes and slower in heart failure. That time constant is the τ the engine fits.
+
+**Why the engine cleans the data first.** Optical heart-rate sensors are thrown off by movement and skin contact (Bent et al., 2020), so the engine removes spikes with a Hampel filter (Hampel, 1974) and skips gaps before fitting. The curve HR(t) = rest + A·e^(−t/τ) is fitted with the Levenberg–Marquardt method (Levenberg, 1944; Marquardt, 1963).
+
+1. Cole CR, Blackstone EH, Pashkow FJ, Snader CE, Lauer MS. Heart-rate recovery immediately after exercise as a predictor of mortality. *N Engl J Med.* 1999;341:1351–1357. [doi:10.1056/NEJM199910283411804](https://doi.org/10.1056/NEJM199910283411804)
+2. Imai K, Sato H, Hori M, et al. Vagally mediated heart rate recovery after exercise is accelerated in athletes but blunted in patients with chronic heart failure. *J Am Coll Cardiol.* 1994;24:1529–1535. [doi:10.1016/0735-1097(94)90150-3](https://doi.org/10.1016/0735-1097(94)90150-3)
+3. Peçanha T, Silva-Júnior ND, Forjaz CLM. Heart rate recovery: autonomic determinants, methods of assessment and association with mortality and cardiovascular diseases. *Clin Physiol Funct Imaging.* 2014;34:327–339. [doi:10.1111/cpf.12102](https://doi.org/10.1111/cpf.12102)
+4. Qiu S, Cai X, Sun Z, et al. Heart rate recovery and risk of cardiovascular events and all-cause mortality: a meta-analysis of prospective cohort studies. *J Am Heart Assoc.* 2017;6:e005505. [doi:10.1161/JAHA.117.005505](https://doi.org/10.1161/JAHA.117.005505)
+5. Bent B, Goldstein BA, Kibbe WA, Dunn JP. Investigating sources of inaccuracy in wearable optical heart rate sensors. *npj Digit Med.* 2020;3:18. [doi:10.1038/s41746-020-0226-6](https://doi.org/10.1038/s41746-020-0226-6)
+6. Hampel FR. The influence curve and its role in robust estimation. *J Am Stat Assoc.* 1974;69:383–393. [doi:10.1080/01621459.1974.10482962](https://doi.org/10.1080/01621459.1974.10482962)
+7. Levenberg K. A method for the solution of certain non-linear problems in least squares. *Q Appl Math.* 1944;2:164–168. [doi:10.1090/qam/10666](https://doi.org/10.1090/qam/10666)
+8. Marquardt DW. An algorithm for least-squares estimation of nonlinear parameters. *J Soc Ind Appl Math.* 1963;11:431–441. [doi:10.1137/0111030](https://doi.org/10.1137/0111030)
+
 ## Run it yourself
 
 ```bash
