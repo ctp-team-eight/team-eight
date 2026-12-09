@@ -39,6 +39,24 @@ def clear(db: Database, patient_id: str) -> None:
     db.execute("DELETE FROM live_readings WHERE patient_id = ?", (patient_id,))
 
 
+# The chart doesn't need more points than a screen is wide. The averages always use every reading.
+MAX_CHART_POINTS = 600
+
+
+def _thin(rows: list[dict]) -> list[dict]:
+    """Average consecutive readings in equal groups, so an hour of one-per-second readings
+    stays small to send every 2 seconds."""
+    if len(rows) <= MAX_CHART_POINTS:
+        return rows
+    size = -(-len(rows) // MAX_CHART_POINTS)  # ceiling division
+    thinned = []
+    for i in range(0, len(rows), size):
+        group = rows[i:i + size]
+        middle = group[len(group) // 2]
+        thinned.append({**middle, "bpm": round(sum(r["bpm"] for r in group) / len(group))})
+    return thinned
+
+
 def summary(db: Database, patient_id: str, minutes: int) -> dict:
     since = _iso(_now() - timedelta(minutes=minutes))
     rows = [dict(r) for r in db.execute(
@@ -46,7 +64,7 @@ def summary(db: Database, patient_id: str, minutes: int) -> dict:
            WHERE patient_id = ? AND recorded_at >= ? ORDER BY recorded_at""",
         (patient_id, since),
     )]
-    base = {"window_minutes": minutes, "readings": rows, "latest": rows[-1] if rows else None}
+    base = {"window_minutes": minutes, "readings": _thin(rows), "latest": rows[-1] if rows else None}
     empty = {**base, "status": "insufficient_data", "n_points": len({r["recorded_at"] for r in rows}),
              "duration_minutes": None, "time_weighted_average": None, "simple_average": None}
     if not rows:

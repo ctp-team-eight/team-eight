@@ -8,25 +8,38 @@ import type { LiveSummary } from "../types/api";
 
 import "./Pages.css";
 
-const WINDOW_MINUTES = 10;
+const WINDOW_MINUTES = 60; // the whole session, up to an hour
 const POLL_MS = 2000; // ask the server for the latest readings this often
 const SEND_MS = 1000; // send at most one reading a second
 
 type Mode = "idle" | "connecting" | "strap" | "simulating";
+
+function formatDuration(minutes: number | null) {
+   if (minutes === null) return "";
+   const total = Math.round(minutes * 60);
+   return total < 60 ? `${total} s` : `${Math.floor(total / 60)} min ${total % 60} s`;
+}
 
 const Live = () => {
    const [summary, setSummary] = useState<LiveSummary | null>(null);
    const [mode, setMode] = useState<Mode>("idle");
    const [strapName, setStrapName] = useState<string | null>(null);
    const [error, setError] = useState<string | null>(null);
+   const [cleared, setCleared] = useState(false);
    const strap = useRef<Strap | null>(null);
    const simTimer = useRef<number | null>(null);
    const lastSent = useRef(0);
+   // Goes up on every Clear. A refresh that started before the Clear is ignored when it
+   // arrives, so it can't put the old readings back on the screen.
+   const generation = useRef(0);
    const supported = bluetoothSupported();
 
    const refresh = useCallback(() => {
+      const started = generation.current;
       axios.get<LiveSummary>("/me/live", { params: { minutes: WINDOW_MINUTES } })
-         .then((r) => setSummary(r.data))
+         .then((r) => {
+            if (started === generation.current) setSummary(r.data);
+         })
          .catch((err) => setError(errorMessage(err)));
    }, []);
 
@@ -59,6 +72,7 @@ const Live = () => {
    async function connect(showAll: boolean) {
       stop();
       setError(null);
+      setCleared(false);
       setMode("connecting");
       try {
          strap.current = await connectHeartRateStrap(
@@ -85,6 +99,7 @@ const Live = () => {
    function simulate() {
       stop();
       setError(null);
+      setCleared(false);
       const start = Date.now();
       let bpm = 72;
       simTimer.current = window.setInterval(() => {
@@ -96,9 +111,16 @@ const Live = () => {
       setMode("simulating");
    }
 
+   // Ends the session (disconnects the strap or stops Simulate) and erases its readings,
+   // so the next person starts from an empty chart.
    async function clear() {
+      stop();
+      generation.current += 1;
+      setSummary(null);
+      setError(null);
       try {
          await axios.delete("/me/live/readings");
+         setCleared(true);
          refresh();
       } catch (err) {
          setError(errorMessage(err));
@@ -112,6 +134,7 @@ const Live = () => {
          <SiteHeader />
          <main className="container">
             {error && <p className="form-error" role="alert">{error}</p>}
+            {cleared && <p className="demo-hint" role="status">Cleared. Ready for the next person.</p>}
 
             <section className="page-intro">
                <p className="eyebrow-text">Live</p>
@@ -119,7 +142,7 @@ const Live = () => {
                <p className="muted">
                   Readings from a Bluetooth heart-rate strap go from your browser to our server
                   about once a second. Every {POLL_MS / 1000} seconds the C++ engine recalculates
-                  the time-weighted average over the last {WINDOW_MINUTES} minutes.
+                  the time-weighted average over the whole session.
                </p>
             </section>
 
@@ -187,7 +210,7 @@ const Live = () => {
                   </>
                ) : (
                   <p className="muted">
-                     No readings in the last {WINDOW_MINUTES} minutes. Connect a strap or press Simulate.
+                     No readings yet. Connect a strap or press Simulate.
                   </p>
                )}
 
@@ -204,7 +227,7 @@ const Live = () => {
                      <div className="stat">
                         <span>Readings</span>
                         <strong>{summary.n_points}</strong>
-                        <span className="small">over {summary.duration_minutes} minutes</span>
+                        <span className="small">over {formatDuration(summary.duration_minutes)}</span>
                      </div>
                   </div>
                )}

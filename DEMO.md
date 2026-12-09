@@ -40,7 +40,7 @@ All data is synthetic. Re-running the script resets the default SQLite database.
 7. **My data** (`/profile`). The **access log** lists every read of Maria's records, including the ones you just made. **Download my data** gives a JSON export.
 8. **API docs:** http://localhost:8000/docs. Each endpoint can be tried live there.
 9. **Privacy:** log out, then log in as James. He sees only his own data. Patient IDs never appear in URLs, because the server works out the patient from the session cookie.
-10. **Live heart rate** (`/live`, as James). Click **Connect heart-rate strap** (Chrome or Edge, with Bluetooth on) or **Simulate readings**. A reading goes to the server about once a second, and every 2 seconds the page shows what the server saved, with the engine's time-weighted average over the last 10 minutes. Same trapezoid rule as A1c, in minutes instead of years. **Clear for next person** erases the readings.
+10. **Live heart rate** (`/live`, as James). Click **Connect heart-rate strap** (Chrome or Edge, with Bluetooth on) or **Simulate readings**. A reading goes to the server about once a second, and every 2 seconds the page shows what the server saved, with the engine's time-weighted average over the whole session (up to an hour). Same trapezoid rule as A1c, in minutes instead of years. **Clear for next person** stops the strap or Simulate and erases the readings.
 
 ## How it's built
 
