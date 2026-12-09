@@ -44,6 +44,10 @@ struct RecoveryWindow {
     double peak_time;
     double peak_value;      // smoothed, so one noisy reading can't set the peak
     double duration;        // time from the peak to the last reading in the window
+    bool at_start;          // the recording (or the stretch after a gap longer than
+                            // max_fit_gap) starts at this peak,
+                            // so the climb wasn't recorded and the real peak may have been
+                            // earlier and higher
 };
 
 struct RecoveryResult {
@@ -63,7 +67,8 @@ struct RecoveryResult {
 // Steps: clean_series, Hampel filter for spikes, moving average, then the latest reading
 // that is the highest within peak_halfwidth and has a prominence of at least min_rise: it
 // rises that far above the lowest reading between it and the last higher reading (or the
-// start of the lookback).
+// start of the lookback). If the recording starts at the peak, so no climb was recorded,
+// the fall after it must be at least min_rise instead, and the window is marked at_start.
 //
 // Throws InvalidSeriesError on bad input.
 std::optional<RecoveryWindow> find_recovery(std::span<const double> t, std::span<const double> y,

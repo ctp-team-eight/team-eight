@@ -20,6 +20,14 @@ const RecoveryCard = ({ recovery: r }: Props) => {
             </div>
          </div>
 
+         {r.peak_at_start && r.status !== "no_exercise" && (
+            <p className="notice small">
+               The recording started at the peak, so the climb wasn't recorded and the real peak may
+               have been a little earlier and higher. For an exact result, connect the strap first,
+               then exercise.
+            </p>
+         )}
+
          {r.status === "no_exercise" && (
             <p className="recovery-step">
                Do about 30 seconds of exercise, such as 15 squats, then <strong>stand still</strong>.

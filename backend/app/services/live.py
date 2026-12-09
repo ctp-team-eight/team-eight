@@ -101,6 +101,7 @@ def _recovery(t: list[float], y: list[int], origin: datetime) -> dict:
         peak_at=_iso(origin + timedelta(seconds=window.peak_time)),
         peak_bpm=_num(window.peak_value),
         seconds_since_peak=_num(window.duration),
+        peak_at_start=window.at_start,
     )
     if window.duration < needed:
         return base

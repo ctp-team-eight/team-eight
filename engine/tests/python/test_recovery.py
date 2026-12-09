@@ -189,6 +189,16 @@ def test_find_recovery_is_none_at_rest_and_options_are_keywords():
         engine.find_recovery(t, y, not_an_option=1)
 
 
+def test_recovery_when_the_strap_is_connected_after_exercise():
+    """The first reading is the highest: someone exercised, then connected the strap."""
+    rng = np.random.default_rng(11)
+    t = np.arange(150.0)
+    y = decay(t, 78.0, 70.0, 35.0) + rng.normal(0, 1.5, t.size)
+    window = engine.find_recovery(t, y)
+    assert window is not None and window.at_start and window.peak_time < 5
+    assert engine.analyze_recovery(t, y).fit.tau == pytest.approx(35, rel=0.12)
+
+
 def test_recovery_with_a_short_window_waits_for_more_data():
     rng = np.random.default_rng(10)
     t, y = session(rng, recovery_s=12)
