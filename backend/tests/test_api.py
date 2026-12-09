@@ -230,3 +230,23 @@ def test_postgres_startup_preserves_account(app, seed, postgres_url):
     assert client.post("/api/v1/auth/register", json=credentials).status_code == 201
     assert seed.seed_postgres(postgres_url) is False
     assert client.get("/api/v1/me").json()["email"] == credentials["email"]
+
+
+def test_live_chart_is_thinned_but_averages_use_every_reading(app, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "james@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    start = datetime.now(timezone.utc) - timedelta(minutes=30)
+    for second in range(1500):  # 25 minutes, one reading a second, alternating 60 and 80
+        monkeypatch.setattr(live, "_now", lambda s=second: start + timedelta(seconds=s))
+        c.post("/api/v1/me/live/readings", json={"bpm": 60 + 20 * (second % 2), "source": "simulated"})
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(minutes=30))
+
+    body = c.get("/api/v1/me/live", params={"minutes": 60}).json()
+    assert body["n_points"] == 1500 and body["duration_minutes"] == pytest.approx(24.98, abs=0.01)
+    assert len(body["readings"]) <= live.MAX_CHART_POINTS
+    assert body["simple_average"] == 70 and body["latest"]["bpm"] == 80
+    c.delete("/api/v1/me/live/readings")
