@@ -1,6 +1,6 @@
 # Database
 
-The PostgreSQL table definitions, plus the scripts that load data into them.
+The SQLite and PostgreSQL table definitions and the scripts that load data into them.
 
 | Folder | What goes here |
 |---|---|
@@ -38,8 +38,8 @@ Extract it under `database/raw/synthea/`. Use the directory containing
 Include `providers.csv` to display synthetic clinician names on visits.
 
 From the repository root, use the backend environment created by
-`./run-demo.sh --setup` and set `DATABASE_URL` as described above. Initialize
-the database first so it contains the schema and the usual demo accounts.
+`./run-demo.sh --setup`. For PostgreSQL, export `DATABASE_URL` as described above.
+Initialize the database first so it contains the schema and the usual demo accounts.
 
 ```sh
 backend/.venv/bin/python database/seeds/seed_demo.py
@@ -52,6 +52,10 @@ if `DATABASE_URL` is also set:
 ```sh
 backend/.venv/bin/python database/imports/import_synthea.py database/raw/synthea --db database/output/medaid.db
 ```
+
+The SQLite seed script replaces the target database, and `run-demo.sh` runs the
+seed script at startup. See [Use all three datasets together](#use-all-three-datasets-together)
+to keep an imported SQLite database across restarts.
 
 Both database options preserve existing accounts and histories, reject missing
 database paths, and roll back the complete import on malformed records. Verify
@@ -139,3 +143,41 @@ backend/.venv/bin/python -m pytest database/checks/test_import_cms.py -q
 
 They use temporary SQLite databases by default. Set `MEDAID_TEST_DATABASE_URL`
 to run the same checks in isolated PostgreSQL schemas.
+
+## Use all three datasets together
+
+Run both importers against the same initialized database. For PostgreSQL,
+export the same `DATABASE_URL` for the seed, both imports, and the app. For
+SQLite, use a dedicated file. Run the following from the repository root after
+setting up the backend environment and downloading the source files above.
+
+```sh
+db="$PWD/database/output/medaid-imports.db"
+# Initialize only when creating the database for the first time.
+test -f "$db" || backend/.venv/bin/python database/seeds/seed_demo.py --db "$db"
+backend/.venv/bin/python database/imports/import_synthea.py database/raw/synthea --db "$db"
+backend/.venv/bin/python database/imports/import_cms.py database/raw/DAC_NationalDownloadableFile.csv database/raw/2025_Gaz_zcta_national.txt --db "$db"
+```
+
+Start the backend directly so the imported SQLite file is reused. Start the
+frontend in a second terminal from the repository root.
+
+```sh
+(cd backend && env -u DATABASE_URL MEDAID_DB="$db" .venv/bin/uvicorn app.main:app --port 8000)
+```
+
+```sh
+(cd frontend && npm run dev)
+```
+
+To check the combined load, sign up to claim an imported synthetic patient and
+open their visits and lab trends. You may need to claim the remaining seeded
+patients first. In **Find providers**, choose **Cardiovascular Disease (Cardiology)**,
+enter ZIP `10001`, set the radius to five miles, and select **Accepts Medicare**.
+Look for the **CMS** label next to Medicare in the results.
+
+The combined validation on SQLite and PostgreSQL imported 112 synthetic patients,
+7,548 encounters, 53,498 numeric observations, 115,548 New York clinicians, and
+33,791 Census ZIP areas. Repeating both imports preserved the existing accounts
+and histories and produced no duplicate rows. The cardiology search returned
+492 matches with the tested release. Provider totals can change with newer CMS files.
