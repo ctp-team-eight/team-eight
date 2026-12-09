@@ -7,6 +7,7 @@
 #include "medaid/errors.hpp"
 #include "medaid/interpolate.hpp"
 #include "medaid/series.hpp"
+#include "medaid/signal.hpp"
 
 namespace medaid {
 
@@ -49,6 +50,41 @@ ExposureSummary summarize_exposure(std::span<const double> t, std::span<const do
     const double cumulative = trapezoid(series.t, series.y);
     const double duration = series.t.back() - series.t.front();
     return ExposureSummary{series.t.size(), duration, cumulative, cumulative / duration};
+}
+
+SegmentedExposure summarize_exposure_with_gaps(std::span<const double> t,
+                                               std::span<const double> y, double max_gap,
+                                               std::size_t min_points) {
+    const Series series = clean_series(t, y);
+    if (series.t.size() < min_points || series.t.size() < 2) {
+        throw InsufficientDataError("need at least " + std::to_string(min_points) +
+                                    " readings at different times, got " +
+                                    std::to_string(series.t.size()));
+    }
+
+    std::vector<std::size_t> starts = split_at_gaps(series.t, max_gap);
+    const std::size_t n_segments = starts.size();
+    starts.push_back(series.t.size());
+
+    double cumulative = 0.0;
+    double duration = 0.0;
+    for (std::size_t s = 0; s + 1 < starts.size(); ++s) {
+        const std::size_t first = starts[s];
+        const std::size_t count = starts[s + 1] - first;
+        if (count < 2) {
+            continue;  // one reading alone covers no time
+        }
+        const std::span<const double> seg_t(series.t.data() + first, count);
+        const std::span<const double> seg_y(series.y.data() + first, count);
+        cumulative += trapezoid(seg_t, seg_y);
+        duration += seg_t.back() - seg_t.front();
+    }
+    if (duration <= 0.0) {
+        throw InsufficientDataError("no two readings are close enough together to cover any time");
+    }
+    return SegmentedExposure{series.t.size(), n_segments, duration,
+                             series.t.back() - series.t.front(), cumulative,
+                             cumulative / duration};
 }
 
 double average_between(std::span<const double> t, std::span<const double> y, double start,

@@ -40,7 +40,16 @@ All data is synthetic. Re-running the script resets the default SQLite database.
 7. **My data** (`/profile`). The **access log** lists every read of Maria's records, including the ones you just made. **Download my data** gives a JSON export.
 8. **API docs:** http://localhost:8000/docs. Each endpoint can be tried live there.
 9. **Privacy:** log out, then log in as James. He sees only his own data. Patient IDs never appear in URLs, because the server works out the patient from the session cookie.
-10. **Live heart rate** (`/live`, as James). Click **Connect heart-rate strap** (Chrome or Edge, with Bluetooth on) or **Simulate readings**. A reading goes to the server about once a second, and every 2 seconds the page shows what the server saved, with the engine's time-weighted average over the whole session (up to an hour). Same trapezoid rule as A1c, in minutes instead of years. **Clear for next person** stops the strap or Simulate and erases the readings.
+10. **Live heart rate** (`/live`, as James). Click **Connect heart-rate strap** (Chrome or Edge, with Bluetooth on) or **Simulate readings**. A reading goes to the server about once a second, and every 2 seconds the page shows what the server saved, with the engine's time-weighted average over the whole session (up to an hour). Same trapezoid rule as A1c, in minutes instead of years, but gaps where the strap was off are skipped and sensor spikes are removed (red ×). **Clear for next person** stops the strap or Simulate and erases the readings.
+11. **Heart-rate recovery** (same page). Do about 15 squats, then stand still. The engine marks the **Peak** by itself, and after 30 s the orange recovery curve and the results appear: the drop in the first minute (HRR₆₀) and the time constant τ. Watch the ± error bars shrink as more of the recovery comes in. With Simulate, one cycle (rest, exercise, recovery) takes about 3 minutes, and the engine should find τ close to the simulator's 38 s.
+
+### Explaining the recovery engine
+
+- **What it measures:** how fast the heart rate falls after exercise. A fall of 12 bpm or less in the first minute after a treadmill test was linked to higher mortality (Cole et al., *NEJM*, 1999). Our squats are a much smaller test, so it's a demonstration of the method, not a diagnosis.
+- **The pipeline, all in C++:** Hampel filter for spikes → gap detection → moving average to find the peak (the latest point that stands at least 15 bpm above the valley before it) → Levenberg–Marquardt fit of HR(t) = rest + A·e^(−t/τ) → standard errors from the covariance matrix.
+- **Why a fit can cross a gap but the average can't:** the trapezoid rule would draw a straight line across a gap and count data that was never measured. A least-squares fit only uses the readings that exist.
+- **How we know it's right:** the fit lands on the same minimum as SciPy's `curve_fit`; over 300 noisy simulated recoveries the true τ falls inside ±2 standard errors about 95% of the time; on 200 messy sensor sessions (values held for seconds, 5 s lag, spikes, dropouts) the median error in τ is about 6%.
+- **When it says "keep still":** early in a slow recovery the readings look like a straight line, so τ can't be pinned down yet. Instead of showing a meaningless number, the engine waits until the standard error is under half of τ.
 
 ## How it's built
 
@@ -51,7 +60,7 @@ Website (React + TypeScript, Vite)  ->  Server (FastAPI)  ->  Database (SQLite o
 
 | Part | Where | What it does |
 |---|---|---|
-| Engine | `engine/` | Cleans readings, trapezoid integration, linear interpolation, time-weighted averages. Tested in C++ (Catch2) and Python, checked against SciPy |
+| Engine | `engine/` | Cleans readings, trapezoid integration, linear interpolation, time-weighted averages, spike and gap handling, heart-rate recovery fit (Levenberg–Marquardt). Tested in C++ (Catch2) and Python, checked against SciPy |
 | Backend | `backend/app/` | Login with hashed passwords and `HttpOnly` session cookies, `/me` patient routes, analytics through the engine, provider search, access log, one error format |
 | Database | `database/` | `migrations/001_init.sql` holds the tables. `seeds/seed_demo.py` generates the synthetic patients, labs, visits and providers |
 | Frontend | `frontend/src/` | Landing, login and signup, dashboard with chart, providers, My data, About, Live |
@@ -62,7 +71,7 @@ Website (React + TypeScript, Vite)  ->  Server (FastAPI)  ->  Database (SQLite o
 
 ```bash
 cd ~/projects/ctp_proj/team-eight
-backend/.venv/bin/python -m pytest backend/tests -q      # API: 15 tests, incl. patient isolation
+backend/.venv/bin/python -m pytest backend/tests -q      # API tests, incl. patient isolation
 cd engine && ../backend/.venv/bin/pip install -q ".[test]" && ../backend/.venv/bin/python -m pytest -q   # engine
 ```
 
