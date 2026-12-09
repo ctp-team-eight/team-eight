@@ -520,7 +520,7 @@ button.primary-cta {
 
 .provider-grid {
    display: grid;
-   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
    gap: 16px;
 }
 
@@ -596,7 +596,50 @@ button.primary-cta {
    .search-form {
       grid-template-columns: 1fr;
    }
+   /* Wide tables scroll sideways inside their card instead of stretching the page. */
    .table {
+      display: block;
+      overflow-x: auto;
+      white-space: nowrap;
       font-size: 13px;
+   }
+   .card {
+      padding: 18px 16px;
+   }
+   /* Charts shrink to the screen width, so their text is drawn larger to stay readable. */
+   .trend-chart .axis-label {
+      font-size: 22px;
+   }
+   .trend-chart .avg-label {
+      font-size: 22px;
+   }
+   .live-bpm {
+      font-size: 40px;
+   }
+   .live-controls > button {
+      flex: 1 1 100%;
+   }
+   /* Two stat boxes per row, and one line per year in "Average by year". */
+   .stats {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+   }
+   .stat {
+      padding: 12px;
+   }
+   .stat strong {
+      font-size: 18px;
+   }
+   .bar-row {
+      grid-template-columns: 44px 1fr 64px;
+      gap: 10px;
+      font-size: 14px;
+   }
+   .bar-value {
+      grid-column: auto;
+      text-align: right;
+   }
+   .bar-value .muted {
+      display: none;
    }
 }
