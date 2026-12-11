@@ -3,17 +3,14 @@ import { Link } from "react-router";
 import SiteHeader from "../components/SiteHeader";
 import { AuthContext } from "../context/AuthContext";
 
-import "./Landing.css";
+import "./Pages.css";
 const Landing = () => {
    const authContext = useContext(AuthContext);
    if (!authContext) {
       throw new Error("Landing must be used within AuthProvider");
    }
 
-   const { isAuthenticated, isLoading, authError } = authContext;
-   if (authError) {
-      return <p>{authError}</p>;
-   }
+   const { isAuthenticated, isLoading } = authContext;
 
    return (
       <div className="landing-page">
