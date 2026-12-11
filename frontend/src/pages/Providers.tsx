@@ -6,7 +6,11 @@ import type { Page, Provider, Specialty } from "../types/api";
 
 import "./Pages.css";
 
-const STATUS_LABEL = { accepts: "Accepts", may_accept: "May accept", in_network: "In network" };
+const STATUS_LABEL = {
+   accepts: "Accepts",
+   may_accept: "May accept",
+   in_network: "In network",
+};
 
 const Providers = () => {
    const [specialties, setSpecialties] = useState<Specialty[]>([]);
@@ -17,7 +21,12 @@ const Providers = () => {
    const [results, setResults] = useState<Page<Provider> | null>(null);
    const [error, setError] = useState<string | null>(null);
    // The submitted search. Changing it runs the request below.
-   const [query, setQuery] = useState({ specialty: "", zip: "10027", radius: "5", medicare: false });
+   const [query, setQuery] = useState({
+      specialty: "",
+      zip: "10027",
+      radius: "5",
+      medicare: false,
+   });
 
    function search(e: FormEvent) {
       e.preventDefault();
@@ -26,7 +35,10 @@ const Providers = () => {
    }
 
    useEffect(() => {
-      axios.get<Specialty[]>("/specialties").then((r) => setSpecialties(r.data)).catch(() => {});
+      axios
+         .get<Specialty[]>("/specialties")
+         .then((r) => setSpecialties(r.data))
+         .catch(() => {});
    }, []);
 
    useEffect(() => {
@@ -54,36 +66,63 @@ const Providers = () => {
             <section className="page-intro">
                <p className="eyebrow-text">Find care</p>
                <h1>Find a provider</h1>
-               <p className="muted">Search by specialty and distance, and check which insurance they take.</p>
+               <p className="muted">
+                  Search by specialty and distance, and check which insurance they take.
+               </p>
             </section>
 
             <form className="card search-form" onSubmit={search}>
                <label>
                   Specialty
-                  <select value={specialty} onChange={(e) => setSpecialty(e.target.value)}>
+                  <select
+                     value={specialty}
+                     onChange={(e) => setSpecialty(e.target.value)}>
                      <option value="">Any specialty</option>
-                     {specialties.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                     {specialties.map((s) => (
+                        <option key={s.id} value={s.id}>
+                           {s.name}
+                        </option>
+                     ))}
                   </select>
                </label>
                <label>
                   Zip code
-                  <input value={zip} inputMode="numeric" maxLength={5} placeholder="10027"
-                     onChange={(e) => setZip(e.target.value)} />
+                  <input
+                     value={zip}
+                     inputMode="numeric"
+                     maxLength={5}
+                     placeholder="10027"
+                     onChange={(e) => setZip(e.target.value)}
+                  />
                </label>
                <label>
                   Within
                   <select value={radius} onChange={(e) => setRadius(e.target.value)}>
-                     {["2", "5", "10", "25"].map((r) => <option key={r} value={r}>{r} miles</option>)}
+                     {["2", "5", "10", "25"].map((r) => (
+                        <option key={r} value={r}>
+                           {r} miles
+                        </option>
+                     ))}
                   </select>
                </label>
                <label className="checkbox">
-                  <input type="checkbox" checked={medicare} onChange={(e) => setMedicare(e.target.checked)} />
+                  <input
+                     type="checkbox"
+                     checked={medicare}
+                     onChange={(e) => setMedicare(e.target.checked)}
+                  />
                   Accepts Medicare
                </label>
-               <button className="primary-cta" type="submit">Search</button>
+               <button className="primary-cta" type="submit">
+                  Search
+               </button>
             </form>
 
-            {error && <p className="form-error" role="alert">{error}</p>}
+            {error && (
+               <p className="form-error" role="alert">
+                  {error}
+               </p>
+            )}
 
             {results && (
                <section>
@@ -95,13 +134,19 @@ const Providers = () => {
                         <article className="card provider-card" key={p.npi}>
                            <div className="card-head">
                               <div>
-                                 <h3>{p.name}{p.credential && `, ${p.credential}`}</h3>
+                                 <h3>
+                                    {p.name}
+                                    {p.credential && `, ${p.credential}`}
+                                 </h3>
                                  <p className="specialty">{p.specialty.name}</p>
                               </div>
-                              {p.distance_miles !== null && <span className="tag">{p.distance_miles} mi</span>}
+                              {p.distance_miles !== null && (
+                                 <span className="tag">{p.distance_miles} mi</span>
+                              )}
                            </div>
                            <p className="muted small">
-                              {p.address}, {p.city}, {p.state} {p.zip}<br />
+                              {p.address}, {p.city}, {p.state} {p.zip}
+                              <br />
                               {p.phone && `${p.phone} · `}NPI {p.npi}
                            </p>
                            <ul className="insurance">
@@ -109,8 +154,12 @@ const Providers = () => {
                                  <li key={i.name}>
                                     <span>{i.name}</span>
                                     <span className="tag">{STATUS_LABEL[i.status]}</span>
-                                    {i.source === "demo" && <span className="tag demo">Demo data</span>}
-                                    {i.source === "cms" && <span className="tag">CMS</span>}
+                                    {i.source === "demo" && (
+                                       <span className="tag demo">Demo data</span>
+                                    )}
+                                    {i.source === "cms" && (
+                                       <span className="tag">CMS</span>
+                                    )}
                                  </li>
                               ))}
                            </ul>
@@ -120,8 +169,9 @@ const Providers = () => {
                </section>
             )}
             <p className="disclaimer">
-               The demo uses simulated providers by default. CMS listings show Medicare assignment status,
-               and distances are estimated from ZIP codes. Confirm coverage with the provider and your insurer.
+               The demo uses simulated providers by default. CMS listings show Medicare
+               assignment status, and distances are estimated from ZIP codes. Confirm
+               coverage with the provider and your insurer.
             </p>
          </main>
       </div>
