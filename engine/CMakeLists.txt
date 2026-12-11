@@ -11,6 +11,7 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
 endif()
 
 option(MEDAID_BUILD_TESTS "Build the C++ unit tests" OFF)
+option(MEDAID_BUILD_STUDY "Build the recovery simulation study (needs OpenMP)" OFF)
 
 add_library(medaid_core STATIC src/series.cpp src/integrate.cpp src/interpolate.cpp
             src/signal.cpp src/fit.cpp src/recovery.cpp)
@@ -42,3 +43,30 @@ if(MEDAID_BUILD_TESTS)
   target_link_libraries(engine_tests PRIVATE medaid_core Catch2::Catch2WithMain)
   add_test(NAME engine_tests COMMAND engine_tests)
 endif()
+
+# The recovery simulation study (study/README.md). Off by default, so the website build and
+# the Python package never need OpenMP. It links to the same engine library, unchanged.
+if(MEDAID_BUILD_STUDY)
+  find_package(OpenMP REQUIRED)
+
+  add_library(medaid_study STATIC study/simulator.cpp study/grid.cpp study/analysis.cpp)
+  target_include_directories(medaid_study PUBLIC study)
+  target_link_libraries(medaid_study PUBLIC medaid_core)
+  target_compile_options(medaid_study PRIVATE -Wall -Wextra -Wpedantic)
+
+  add_executable(recovery_study study/recovery_study.cpp)
+  target_link_libraries(recovery_study PRIVATE medaid_study OpenMP::OpenMP_CXX)
+  target_compile_options(recovery_study PRIVATE -Wall -Wextra -Wpedantic)
+
+  if(MEDAID_BUILD_TESTS)
+    add_executable(study_tests tests/cpp/test_study.cpp)
+    target_link_libraries(study_tests PRIVATE medaid_study Catch2::Catch2WithMain)
+    add_test(NAME study_tests COMMAND study_tests)
+    # The same output with 1 thread and with all threads, and from two --range halves.
+    add_test(NAME study_determinism
+             COMMAND ${CMAKE_COMMAND} -DSTUDY=$<TARGET_FILE:recovery_study>
+                     -DWORK=${CMAKE_CURRENT_BINARY_DIR}/determinism
+                     -P ${CMAKE_CURRENT_SOURCE_DIR}/study/check_determinism.cmake)
+  endif()
+endif()
+
