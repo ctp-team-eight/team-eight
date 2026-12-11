@@ -114,6 +114,10 @@ def _recovery(t: list[float], y: list[int], origin: datetime) -> dict:
     not_yet = {**base, "status": "in_progress" if still_recording else "unclear"}
     try:
         result = engine.analyze_recovery(t, y)
+    except engine.SensorArtifactError:
+        # The readings fell faster than a heart can slow down: the band moved, so any
+        # number from this recording would be wrong.
+        return {**base, "status": "band_moved"}
     except engine.InsufficientDataError:
         return not_yet  # the readings don't fall (yet)
     except engine.InvalidSeriesError:

@@ -114,7 +114,7 @@ export interface LiveCurvePoint {
 }
 
 export interface LiveRecovery {
-   status: "no_exercise" | "in_progress" | "unclear" | "ok";
+   status: "no_exercise" | "in_progress" | "unclear" | "band_moved" | "ok";
    needed_seconds: number;
    peak_at: string | null;
    peak_bpm: number | null;

@@ -424,3 +424,63 @@ TEST_CASE("analyze_recovery only measures the 60 s drop from a real reading") {
     CHECK_FALSE(r.hrr_observed.has_value());
     CHECK(r.hrr == Approx(60.0 * (1.0 - std::exp(-2.0))).margin(4.0));
 }
+
+// ---------------------------------------------------------------- sensor artifacts
+
+namespace {
+
+// A push-up artifact: the band reads `step` bpm too high from the start of exercise until
+// `delay` seconds after it ends, then drops back at once.
+Session with_artifact(Session s, double exercise_start, double exercise_end, double step,
+                      double delay) {
+    for (std::size_t k = 0; k < s.t.size(); ++k) {
+        if (s.t[k] >= exercise_start && s.t[k] < exercise_end + delay) {
+            s.y[k] += step;
+        }
+    }
+    return s;
+}
+
+}  // namespace
+
+TEST_CASE("analyze_recovery refuses readings that fall faster than a heart can") {
+    // 60 s rest, 40 s exercise ending at t = 100, then a 30 bpm artifact that lasts 8 s more.
+    const Session clean = make_session(70.0, 130.0, 35.0, 60, 40, 150, 1.0, 21);
+    const Session artifact = with_artifact(clean, 60.0, 100.0, 30.0, 8.0);
+    CHECK_THROWS_AS(medaid::analyze_recovery(artifact.t, artifact.y), medaid::SensorArtifactError);
+    // The same session without the artifact gives a result.
+    CHECK(medaid::analyze_recovery(clean.t, clean.y).fit.converged);
+    // find_recovery is unchanged: it still reports where the recovery is.
+    CHECK(medaid::find_recovery(artifact.t, artifact.y).has_value());
+}
+
+TEST_CASE("the fastest real recoveries are not refused") {
+    // tau 15 s and 70 bpm above rest: about 20 bpm in the first 5 s, below the 27 bpm limit.
+    const Session fast = make_session(70.0, 140.0, 15.0, 60, 40, 150, 2.0, 22);
+    CHECK_NOTHROW(medaid::analyze_recovery(fast.t, fast.y));
+}
+
+TEST_CASE("a fall across a gap is not counted as a fast fall") {
+    // tau 20 s, 60 bpm: across a 20 s dropout early in the recovery the readings differ by
+    // about 30 bpm, but no one saw that fall happen in 5 s, so it isn't refused.
+    Session s = make_session(70.0, 130.0, 20.0, 60, 40, 150, 1.0, 23);
+    Session gapped;
+    for (std::size_t k = 0; k < s.t.size(); ++k) {
+        if (s.t[k] < 104.0 || s.t[k] >= 124.0) {
+            gapped.t.push_back(s.t[k]);
+            gapped.y.push_back(s.y[k]);
+        }
+    }
+    CHECK_NOTHROW(medaid::analyze_recovery(gapped.t, gapped.y));
+}
+
+TEST_CASE("the artifact limit is a setting") {
+    const Session clean = make_session(70.0, 130.0, 35.0, 60, 40, 150, 1.0, 24);
+    const Session artifact = with_artifact(clean, 60.0, 100.0, 30.0, 8.0);
+    medaid::RecoveryOptions lenient;
+    lenient.artifact_drop = 100.0;
+    CHECK_NOTHROW(medaid::analyze_recovery(artifact.t, artifact.y, lenient));
+    medaid::RecoveryOptions bad;
+    bad.artifact_window = 0.0;
+    CHECK_THROWS_AS(medaid::analyze_recovery(clean.t, clean.y, bad), medaid::InvalidSeriesError);
+}

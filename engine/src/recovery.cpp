@@ -35,9 +35,34 @@ Prepared prepare(std::span<const double> t, std::span<const double> y,
     return p;
 }
 
+// The largest fall of the smoothed readings within `window` seconds, between readings of
+// the recovery window [first, last). Pairs of readings more than 2 s further apart than
+// `window` are skipped: there is a gap between them, and a fall across a gap is not a fall
+// anyone observed.
+double fastest_fall(const Prepared& p, std::size_t first, std::size_t last, double window) {
+    constexpr double kGapTolerance = 2.0;  // s
+    const std::vector<double>& t = p.series.t;
+    const std::vector<double>& s = p.smooth;
+    double largest = 0.0;
+    std::size_t j = first;
+    for (std::size_t i = first; i < last; ++i) {
+        j = std::max(j, i);
+        while (j < last && t[j] < t[i] + window) {
+            ++j;
+        }
+        if (j >= last) {
+            break;
+        }
+        if (t[j] - t[i] <= window + kGapTolerance) {
+            largest = std::max(largest, s[i] - s[j]);
+        }
+    }
+    return largest;
+}
+
 void check_options(const RecoveryOptions& o) {
     if (!(o.peak_halfwidth > 0.0 && o.lookback > 0.0 && o.min_rise > 0.0 && o.rebound > 0.0 &&
-          o.max_fit_gap > 0.0 &&
+          o.max_fit_gap > 0.0 && o.artifact_window > 0.0 && o.artifact_drop > 0.0 &&
           o.min_duration > 0.0 && o.max_duration >= o.min_duration && o.hrr_at > 0.0)) {
         throw InvalidSeriesError("recovery options must be positive, with max_duration >= min_duration");
     }
@@ -130,6 +155,14 @@ RecoveryResult analyze_recovery(std::span<const double> t, std::span<const doubl
         throw InsufficientDataError("need " + std::to_string(options.min_duration) +
                                     " s of recovery after the peak, have " +
                                     std::to_string(window->duration));
+    }
+
+    // A heart slows down fast after exercise, but not by artifact_drop bpm within
+    // artifact_window seconds: a fall like that is the sensor moving, and any result from
+    // these readings would be wrong.
+    if (fastest_fall(p, window->peak_index, window->end_index, options.artifact_window) >
+        options.artifact_drop) {
+        throw SensorArtifactError("the readings fall faster than a heart can slow down");
     }
 
     // Fit the despiked readings, not the smoothed ones: smoothing would blunt the peak and
