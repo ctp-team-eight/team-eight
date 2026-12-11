@@ -12,6 +12,7 @@ from ._core import (
     RecoveryResult,
     RecoveryWindow,
     SegmentedExposure,
+    SensorArtifactError,
 )
 
 __all__ = [
@@ -23,6 +24,7 @@ __all__ = [
     "RecoveryResult",
     "RecoveryWindow",
     "SegmentedExposure",
+    "SensorArtifactError",
     "analyze_recovery",
     "average_between",
     "clean_series",

@@ -54,6 +54,14 @@ const RecoveryCard = ({ recovery: r }: Props) => {
             </div>
          ))}
 
+         {r.status === "band_moved" && (
+            <p className="recovery-step">
+               <strong>The band moved.</strong> The readings fell faster than a heart can slow down,
+               so there's no result for this recording. Keep the band still on your arm and try
+               again.
+            </p>
+         )}
+
          {r.status === "unclear" && (
             <p className="recovery-step">
                After the peak of {r.peak_bpm} bpm the heart rate didn't fall clearly enough to fit a

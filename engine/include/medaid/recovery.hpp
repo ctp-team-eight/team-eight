@@ -35,6 +35,13 @@ struct RecoveryOptions {
     double min_duration = 30.0;  // s of recovery needed before fitting
     double max_duration = 180.0; // s: the classic recovery tests look at 1-3 minutes
     double hrr_at = 60.0;        // s: heart-rate recovery is the drop after this long
+
+    // Refusing sensor artifacts: if, after the peak, the smoothed readings fall more than
+    // artifact_drop within artifact_window seconds, no result is given. Chosen with the
+    // recovery study (study/README.md): real recoveries, even the fastest, are refused less
+    // than 1% of the time, while 30 bpm push-up artifacts are caught 93-98% of the time.
+    double artifact_window = 5.0;  // s
+    double artifact_drop = 27.0;   // bpm
 };
 
 // Where the most recent recovery is. Indices refer to the readings after clean_series.
@@ -76,8 +83,10 @@ std::optional<RecoveryWindow> find_recovery(std::span<const double> t, std::span
 
 // find_recovery, then fit_exponential_decay on the cleaned readings in the window.
 //
-// Throws InvalidSeriesError on bad input, and InsufficientDataError if there is no peak,
-// the window is shorter than min_duration, or the readings in it don't fall.
+// Throws InvalidSeriesError on bad input, InsufficientDataError if there is no peak, the
+// window is shorter than min_duration, or the readings in it don't fall, and
+// SensorArtifactError if the readings in the window fall faster than a heart can slow down
+// (see artifact_window and artifact_drop).
 RecoveryResult analyze_recovery(std::span<const double> t, std::span<const double> y,
                                 const RecoveryOptions& options = {});
 

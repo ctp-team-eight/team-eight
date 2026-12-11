@@ -359,3 +359,23 @@ def test_live_average_skips_gaps(app, monkeypatch):
     assert body["duration_minutes"] == pytest.approx(38 / 60, abs=0.01)  # the gap isn't counted
     assert {p["segment"] for p in body["readings"]} == {0, 1}
     c.delete("/api/v1/me/live/readings")
+
+
+def test_live_recovery_refuses_a_push_up_artifact(app, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "maria@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    start = datetime.now(timezone.utc) - timedelta(minutes=10)
+    # The band reads 30 bpm too high during the push-ups and for 8 s after, then drops back
+    # at once: exercise runs from 60 to 100 s in _exercise().
+    session = [(s, bpm + (30 if 60 <= s < 108 else 0)) for s, bpm in _exercise()]
+    _post_session(c, live, monkeypatch, start, session)
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(seconds=230))
+
+    r = c.get("/api/v1/me/live").json()["recovery"]
+    assert r["status"] == "band_moved"
+    assert r["tau_seconds"] is None and r["curve"] == []
+    c.delete("/api/v1/me/live/readings")

@@ -41,6 +41,7 @@ NB_MODULE(_core, m) {
 
     nb::exception<medaid::InvalidSeriesError>(m, "InvalidSeriesError", PyExc_ValueError);
     nb::exception<medaid::InsufficientDataError>(m, "InsufficientDataError", PyExc_ValueError);
+    nb::exception<medaid::SensorArtifactError>(m, "SensorArtifactError", PyExc_ValueError);
 
     nb::class_<medaid::ExposureSummary>(m, "ExposureSummary")
         .def_ro("n_points", &medaid::ExposureSummary::n_points)
@@ -121,7 +122,9 @@ NB_MODULE(_core, m) {
         .def_rw("max_fit_gap", &medaid::RecoveryOptions::max_fit_gap)
         .def_rw("min_duration", &medaid::RecoveryOptions::min_duration)
         .def_rw("max_duration", &medaid::RecoveryOptions::max_duration)
-        .def_rw("hrr_at", &medaid::RecoveryOptions::hrr_at);
+        .def_rw("hrr_at", &medaid::RecoveryOptions::hrr_at)
+        .def_rw("artifact_window", &medaid::RecoveryOptions::artifact_window)
+        .def_rw("artifact_drop", &medaid::RecoveryOptions::artifact_drop);
 
     nb::class_<medaid::RecoveryWindow>(m, "RecoveryWindow")
         .def_ro("peak_index", &medaid::RecoveryWindow::peak_index)

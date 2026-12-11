@@ -59,7 +59,7 @@ The website asks the backend for data. The backend gets it from the database, ca
 - **Signal cleaning for wearables.** A Hampel filter replaces sensor spikes with the local median, and the average skips any gap where the strap lost contact instead of drawing a line across it.
 - **Curve fitting.** For heart-rate recovery the engine fits HR(t) = rest + A·e^(−t/τ) with the Levenberg–Marquardt method (nonlinear least squares), written from scratch, with standard errors from the covariance matrix.
 
-The engine is tested in C++ (Catch2, also under AddressSanitizer and UndefinedBehaviorSanitizer) and in Python, against SciPy. The curve fit lands on the same minimum as SciPy's `curve_fit`, and its error bars contain the true value about 95% of the time. See [engine/README.md](engine/README.md#heart-rate-recovery).
+The engine is tested in C++ (Catch2, also under AddressSanitizer and UndefinedBehaviorSanitizer) and in Python, against SciPy. The curve fit lands on the same minimum as SciPy's `curve_fit`. Its error bars contain the true value about 95% of the time on clean simulated data, but a simulation study with realistic band behaviour measured only 63% (single-exponential recoveries) and 33% (two-phase ones), so they are too narrow for now. The engine also refuses a result when the readings fall faster than a heart can slow down (a band that moved during push-ups). See [engine/README.md](engine/README.md#heart-rate-recovery).
 
 ## Background and references
 

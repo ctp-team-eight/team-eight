@@ -16,4 +16,11 @@ class InsufficientDataError : public std::invalid_argument {
     using std::invalid_argument::invalid_argument;
 };
 
+// The readings fall faster than a heart can slow down, so the sensor moved (for example the
+// band shifting on the arm during push-ups). A result would be wrong, so none is given; the
+// person should keep the band still and try again.
+class SensorArtifactError : public std::invalid_argument {
+    using std::invalid_argument::invalid_argument;
+};
+
 }  // namespace medaid

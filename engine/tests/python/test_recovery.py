@@ -207,3 +207,26 @@ def test_recovery_with_a_short_window_waits_for_more_data():
     with pytest.raises(engine.InsufficientDataError):
         engine.analyze_recovery(t, y)
     assert engine.analyze_recovery(t, y, min_duration=10).fit.converged
+
+
+# ---------------------------------------------------------------- sensor artifacts
+
+
+def test_a_push_up_artifact_is_refused():
+    rng = np.random.default_rng(31)
+    t, y = session(rng)  # exercise from t = 60 to t = 100
+    y = y.copy()
+    y[(t >= 60) & (t < 108)] += 30  # the band reads 30 bpm too high, then drops back at once
+    with pytest.raises(engine.SensorArtifactError):
+        engine.analyze_recovery(t, y)
+    assert issubclass(engine.SensorArtifactError, ValueError)
+    # A lenient limit lets it through, and the clean session is never refused.
+    assert engine.analyze_recovery(t, y, artifact_drop=100).fit.converged
+    t2, y2 = session(np.random.default_rng(31))
+    assert engine.analyze_recovery(t2, y2).fit.converged
+
+
+def test_a_fast_real_recovery_is_not_refused():
+    rng = np.random.default_rng(32)
+    t, y = session(rng, peak=140, tau=15)  # about 20 bpm in the first 5 s
+    assert engine.analyze_recovery(t, y).fit.tau == pytest.approx(15, rel=0.25)
