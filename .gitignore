@@ -4,3 +4,6 @@ __pycache__/
 .pytest_cache/
 *.pyc
 study_out*/
+# PhysioNet dataset: never commit the raw files or per-person tables derived from them
+analysis/data/raw/
+analysis/data/processed/
