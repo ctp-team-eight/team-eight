@@ -13,6 +13,7 @@ import medaid_engine as engine
 from ..core.db import Database
 from ..core import config
 from ..core.errors import ApiError
+from . import fitness
 
 log = logging.getLogger("medaid")
 
@@ -170,10 +171,15 @@ def summary(db: Database, patient_id: str, minutes: int) -> dict:
         raise ApiError(500, "internal_error", "Something went wrong on our side.")
     despiked = despiked.tolist()
 
+    recovery = _recovery(t, y, origin)
+    if recovery["status"] == "ok":
+        # Every result the page shows goes into the recovery history, once per recovery.
+        fitness.save_session(db, patient_id, recovery, rows[-1]["source"])
+        recovery["session_saved"] = True
     base = {
         "window_minutes": minutes, "latest": rows[-1] if rows else None,
         "gap_seconds": GAP_SECONDS, "gaps": 0, "spikes_removed": spikes,
-        "readings": _chart_points(t, rows, despiked), "recovery": _recovery(t, y, origin),
+        "readings": _chart_points(t, rows, despiked), "recovery": recovery,
     }
     empty = {**base, "status": "insufficient_data", "n_points": len(set(t)),
              "duration_minutes": None, "time_weighted_average": None, "simple_average": None}

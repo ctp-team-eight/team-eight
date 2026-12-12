@@ -14,6 +14,8 @@ The SQLite and PostgreSQL table definitions and the scripts that load data into 
 
 **Connects to:** the backend, which reads and saves data using these tables. Tell the backend owner before renaming a table or column.
 
+**Fitness tables** (`migrations/004_fitness.sql`): `fitness_profiles` holds what a patient enters for the fitness estimate (height, weight, and corrections to birth date or sex), kept apart from `patients` so deleting an account leaves the synthetic record untouched. `recovery_sessions` holds one row per heart-rate recovery result the live page showed. The demo seed gives James a height, a weight and 8 weekly recovery sessions labeled `source = "demo"` (synthetic).
+
 ## Run the demo on PostgreSQL
 
 Create a PostgreSQL database for MedAid and use a database user that can create or update its tables. From the repository root, set `DATABASE_URL` to its connection string and run:
