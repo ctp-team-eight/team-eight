@@ -241,6 +241,17 @@ def test_estimate_without_a_session_and_how_to_test(app, new_user):
     assert body["estimate_without_session"]["vo2max"] == pytest.approx(expected, abs=0.05)
     assert body["percentiles"] == {"vo2max": None, "hrr60": None}
     assert [r["code"] for r in body["recommendations"]] == ["how_to_test"]
+    # The fixed protocol, so sessions can be compared.
+    assert "30 squats in 45 seconds" in body["recommendations"][0]["text"]
+
+
+def test_about_gives_the_accuracy_with_and_without_the_session(app, new_user):
+    body = new_user().get("/api/v1/me/fitness").json()
+    model = fitness_model.load_model(TEST_MODEL)
+    about = body["about"]
+    assert about["cv_mae"] == model["models"]["with_recovery"]["cv"]["mae"]["mean"]
+    assert about["cv_mae_without_session"] == model["models"]["non_exercise"]["cv"]["mae"]["mean"]
+    assert about["cv_r2_without_session"] == model["models"]["non_exercise"]["cv"]["r2"]["mean"]
 
 
 # ---- saving results from the live page

@@ -1,3 +1,4 @@
+import { SQUATS, SQUAT_S } from "../live/protocol";
 import type { LiveRecovery } from "../types/api";
 
 type Props = { recovery: LiveRecovery };
@@ -30,8 +31,9 @@ const RecoveryCard = ({ recovery: r }: Props) => {
 
          {r.status === "no_exercise" && (
             <p className="recovery-step">
-               Do about 30 seconds of exercise, such as 15 squats, then <strong>stand still</strong>.
-               The engine will detect the peak and start measuring.
+               <strong>No exercise detected yet.</strong> Follow the test above: {SQUATS} squats
+               in {SQUAT_S} seconds, then <strong>stand still</strong>. Connect the band before you
+               start, so the engine sees your heart rate climb, finds the peak and starts measuring.
             </p>
          )}
 
@@ -100,6 +102,9 @@ const RecoveryCard = ({ recovery: r }: Props) => {
                <p className="formula">
                   Fitted curve: HR(t) = {r.resting_bpm} + {r.amplitude_bpm} · e<sup>−t / {r.tau_seconds} s</sup>
                </p>
+               {r.session_saved && (
+                  <p className="small"><span className="tag">Saved</span> This result is in your recovery history below.</p>
+               )}
                <p className="muted small">
                   The engine fits this curve with the Levenberg–Marquardt method (nonlinear least
                   squares), written in C++ and checked against SciPy. The ± values are standard errors:
@@ -111,7 +116,7 @@ const RecoveryCard = ({ recovery: r }: Props) => {
          <p className="disclaimer">
             For reference, a drop of more than 12 bpm in the first minute after a treadmill test is
             usually considered normal (Cole et al., NEJM, 1999). A few squats are a much smaller test,
-            so treat this as a demonstration of the method, not a fitness assessment.
+            so treat this as a rough guide, not a diagnosis.
          </p>
       </section>
    );

@@ -3,8 +3,9 @@
 numpy>=2.0
 pandas>=2.2
 matplotlib>=3.9
-scikit-learn>=1.5
+scikit-learn>=1.6   # GroupKFold(shuffle=True)
 jupyter>=1.0
 nbconvert>=7.0
+pytest>=8.0
 # The C++ engine, installed from this repo (pip resolves the path from the current folder):
 -e ../engine

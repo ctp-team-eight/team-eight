@@ -175,7 +175,7 @@ class LiveCurvePoint(BaseModel):
 
 class LiveRecovery(BaseModel):
     """Heart-rate recovery after the most recent exercise peak, from the C++ engine."""
-    # no_exercise: no peak yet. in_progress: a peak, but less than needed_seconds after it.
+    # no_exercise: no peak yet, or the recording started at the peak (no climb seen). in_progress: a peak, but less than needed_seconds after it.
     # unclear: enough time, but the readings don't show a clean fall. band_moved: the
     # readings fell faster than a heart can slow down, so no number is shown. ok: fitted.
     status: Literal["no_exercise", "in_progress", "unclear", "band_moved", "ok"]
@@ -322,6 +322,8 @@ class FitnessAbout(BaseModel):
     cv_mae: float
     cv_mae_sd: float
     cv_r2: float
+    cv_mae_without_session: float  # the age, sex and BMI model, for comparison
+    cv_r2_without_session: float
     interval_level: float
     interval_coverage: float | None
     n_tests: int | None

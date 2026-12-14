@@ -242,6 +242,28 @@ def test_live_recovery_is_measured_after_exercise(app, monkeypatch):
     c.delete("/api/v1/me/live/readings")
 
 
+def test_live_recovery_needs_the_climb_before_the_peak(app, monkeypatch):
+    # The strap was connected after exercising: the readings start at the peak and only fall.
+    # Without the climb the real peak is unknown, so no result is shown and nothing is saved.
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "maria@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    saved_before = c.get("/api/v1/me/recovery-sessions").json()["total"]
+    start = datetime.now(timezone.utc) - timedelta(minutes=10)
+    _post_session(c, live, monkeypatch, start, _exercise(rest_s=0, exercise_s=0, recovery_s=150))
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(seconds=160))
+
+    r = c.get("/api/v1/me/live").json()["recovery"]
+    assert r["status"] == "no_exercise"
+    assert r["peak_at"] is None and r["tau_seconds"] is None and r["curve"] == []
+    assert r["session_saved"] is False
+    assert c.get("/api/v1/me/recovery-sessions").json()["total"] == saved_before
+    c.delete("/api/v1/me/live/readings")
+
+
 def test_live_spikes_are_removed_and_marked(app, monkeypatch):
     from datetime import datetime, timedelta, timezone
 

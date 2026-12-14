@@ -96,6 +96,11 @@ def _recovery(t: list[float], y: list[int], origin: datetime) -> dict:
         return base
     if window is None:
         return base
+    # The recording starts at the peak (the strap was connected after exercising): the climb
+    # wasn't seen, so the real peak may have been earlier and higher, and any HRR60 or tau from
+    # here would be off. Treat it as no exercise yet: nothing is shown or saved.
+    if window.at_start:
+        return base
 
     base.update(
         status="in_progress",

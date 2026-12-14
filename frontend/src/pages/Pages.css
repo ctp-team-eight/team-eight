@@ -900,6 +900,371 @@ button.primary-cta {
    color: var(--navy);
 }
 
+/* ---- the test protocol and pacer */
+
+.protocol-steps {
+   margin: 4px 0 0;
+   padding-left: 22px;
+   display: flex;
+   flex-direction: column;
+   gap: 6px;
+}
+
+.pacer {
+   margin-top: 16px;
+   padding: 16px;
+   border-radius: 12px;
+   background: var(--pale-blue);
+}
+
+.pacer-controls {
+   display: flex;
+   flex-wrap: wrap;
+   align-items: center;
+   gap: 12px;
+}
+
+.pacer button.primary-cta,
+.pacer button.secondary-cta {
+   cursor: pointer;
+   font: inherit;
+   font-size: 15px;
+   font-weight: 800;
+}
+
+.pacer-now {
+   display: flex;
+   flex-direction: column;
+   gap: 6px;
+   color: var(--navy);
+}
+
+.pacer-now strong {
+   font-size: 40px;
+   font-weight: 800;
+   line-height: 1.1;
+}
+
+.pacer-now .pacer-down {
+   color: #b5651d;
+}
+
+.pacer-now .pacer-up {
+   color: var(--green);
+}
+
+.protocol-why {
+   margin-top: 14px;
+   font-size: 15px;
+}
+
+.protocol-why summary {
+   cursor: pointer;
+   font-weight: 700;
+   color: var(--green);
+}
+
+.protocol-why ul {
+   margin: 10px 0 0;
+   padding-left: 20px;
+   display: flex;
+   flex-direction: column;
+   gap: 8px;
+}
+
+/* ---- the fitness estimate */
+
+.placeholder-banner {
+   margin: 0 0 16px;
+   padding: 10px 12px;
+   border-radius: 8px;
+   background: #fdecec;
+   color: #a12a2a;
+   font-size: 14px;
+}
+
+.fitness-headline p {
+   margin: 0;
+}
+
+.fitness-number {
+   color: var(--navy);
+   font-size: 20px;
+}
+
+.fitness-number strong {
+   font-size: 48px;
+   font-weight: 800;
+}
+
+.fitness-number small {
+   font-size: 16px;
+   color: var(--muted);
+}
+
+.range-rows {
+   margin-top: 18px;
+   display: flex;
+   flex-direction: column;
+   gap: 8px;
+}
+
+.range-row {
+   display: grid;
+   grid-template-columns: 170px 1fr 120px;
+   align-items: center;
+   gap: 12px;
+   font-size: 14px;
+   color: var(--muted);
+}
+
+.range-row.main {
+   color: var(--navy);
+   font-weight: 700;
+}
+
+.range-track {
+   position: relative;
+   height: 14px;
+   border-radius: 7px;
+   background: var(--pale-blue);
+}
+
+.range-band {
+   position: absolute;
+   top: 0;
+   bottom: 0;
+   border-radius: 7px;
+   background: #c9dbe6;
+}
+
+.range-row.main .range-band {
+   background: var(--light-blue);
+}
+
+.range-dot {
+   position: absolute;
+   top: 50%;
+   width: 14px;
+   height: 14px;
+   margin: -7px 0 0 -7px;
+   border-radius: 50%;
+   background: var(--muted);
+   border: 2px solid #ffffff;
+}
+
+.range-row.main .range-dot {
+   background: var(--navy);
+}
+
+.range-values small {
+   font-weight: 500;
+}
+
+.range-axis {
+   display: flex;
+   justify-content: space-between;
+   margin-left: 182px;
+   margin-right: 132px;
+   font-size: 12px;
+   color: var(--muted);
+}
+
+.fitness-adjustment {
+   margin-top: 14px;
+}
+
+.protocol-note {
+   margin-top: 14px;
+   padding: 10px 12px;
+   border-left: 4px solid var(--green);
+   background: #eaf4ef;
+   border-radius: 4px;
+   color: var(--navy);
+}
+
+.percentile-caveat {
+   color: var(--muted);
+   font-weight: 500;
+   font-style: italic;
+}
+
+.fitness-subhead {
+   margin-top: 24px !important;
+}
+
+.recs {
+   list-style: none;
+   padding: 0;
+   margin: 8px 0 0;
+   display: flex;
+   flex-direction: column;
+   gap: 10px;
+}
+
+.rec {
+   padding: 14px 16px;
+   border-radius: 12px;
+   border: 1px solid var(--line);
+}
+
+.rec p {
+   margin: 4px 0 0;
+}
+
+.rec-doctor {
+   border-color: #f3dfa8;
+   background: #fff8e6;
+}
+
+.rec-links {
+   display: flex;
+   flex-wrap: wrap;
+   gap: 16px;
+}
+
+.text-link {
+   color: var(--green);
+   font-weight: 700;
+}
+
+.how-it-works dl {
+   margin: 8px 0 0;
+   display: flex;
+   flex-direction: column;
+   gap: 8px;
+   font-size: 15px;
+}
+
+.how-it-works dt {
+   font-size: 13px;
+   font-weight: 700;
+   color: var(--muted);
+}
+
+.how-it-works dd {
+   margin: 0;
+}
+
+.how-it-works a {
+   color: var(--green);
+}
+
+.license-note {
+   font-size: 12px;
+   color: var(--muted);
+}
+
+/* ---- recovery history */
+
+.history-legend {
+   list-style: none;
+   padding: 0;
+   margin: 0 0 8px;
+   display: flex;
+   flex-wrap: wrap;
+   gap: 6px 20px;
+   color: var(--muted);
+}
+
+.history-legend li {
+   display: inline-flex;
+   align-items: center;
+   gap: 6px;
+}
+
+.history-legend strong {
+   color: var(--navy);
+}
+
+.legend-trend {
+   display: inline-block;
+   width: 22px;
+   border-top: 2px dashed var(--green);
+}
+
+.trend-chart .history-line {
+   fill: none;
+   stroke: #9fb4c3;
+   stroke-width: 1.5;
+}
+
+.trend-chart .history-trend,
+.history-legend .history-trend {
+   stroke: var(--green);
+   stroke-width: 2;
+   stroke-dasharray: 6 5;
+}
+
+.history-point {
+   stroke: #ffffff;
+   stroke-width: 2;
+}
+
+.history-point.strap {
+   fill: var(--navy);
+}
+
+.history-point.simulated {
+   fill: var(--light-blue);
+   stroke: var(--navy);
+   stroke-width: 1.5;
+}
+
+.history-point.demo {
+   fill: #d9822b;
+}
+
+.history-summary {
+   margin-top: 12px;
+   color: var(--navy);
+}
+
+.history-table {
+   margin-top: 12px;
+}
+
+.history-table summary {
+   cursor: pointer;
+   color: var(--green);
+   font-weight: 700;
+}
+
+/* ---- profile: body measurements */
+
+.body-fields {
+   display: grid;
+   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+   gap: 16px;
+   margin-top: 16px;
+}
+
+.field-hint {
+   font-size: 13px;
+   font-weight: 500;
+   color: var(--muted);
+}
+
+.field-error {
+   font-size: 13px;
+   color: #a12a2a;
+}
+
+.body-form .actions {
+   align-items: center;
+}
+
+@media (max-width: 600px) {
+   .range-row {
+      grid-template-columns: 1fr;
+      gap: 4px;
+   }
+
+   .range-axis {
+      margin: 0;
+   }
+}
+
 /* ---- providers */
 
 .search-form {

@@ -32,6 +32,11 @@ COLE = {"label": "Cole et al., N Engl J Med, 1999",
 WHO = {"label": "WHO guidelines on physical activity (Bull et al., Br J Sports Med, 2020)",
        "url": "https://doi.org/10.1136/bjsports-2020-102955"}
 CARDIOLOGY_LINK = {"label": "Find a cardiologist", "href": "/providers?specialty=cardiology"}
+# The fixed home test (see the Live page): the squats of the Ruffier test, as in Sartor et al.,
+# PLoS One 2016 (https://doi.org/10.1371/journal.pone.0168154), with a standing recovery. A fixed
+# count and pace keep the effort the same from one session to the next.
+TEST_PROTOCOL = ("Stand still for 1 minute, do 30 squats in 45 seconds (one every 1.5 seconds), "
+                 "then stand still for 2 minutes.")
 DISCLAIMER = ("An estimate, not a measurement: the model learned from maximal treadmill tests of "
               "mostly young athletes, and a few squats at home are a much smaller test. For "
               "education only. This is not a diagnosis or medical advice.")
@@ -303,10 +308,10 @@ def recommendations(p: dict, missing: list[str], latest: dict | None, n_sessions
     if n_sessions < MIN_SESSIONS_FOR_TREND:
         recs.append(_rec(
             "how_to_test", "How to do a good test",
-            "Wear the band on your upper arm. Connect it, then rest for 20 seconds. Do 25 to 30 "
-            "squats, then stand still for 2 minutes. Do it the same way each time, "
-            "about once a week.",
-            f"With {MIN_SESSIONS_FOR_TREND} or more sessions done the same way, we can show your trend."))
+            f"Wear the band on your upper arm and connect it. {TEST_PROTOCOL} Do it the same way "
+            "each time, about once a week.",
+            f"How hard you exercise changes the result a lot, so only sessions done the same way can "
+            f"be compared. With {MIN_SESSIONS_FOR_TREND} or more, we can show your trend."))
     return recs
 
 
@@ -324,6 +329,9 @@ def about() -> dict:
         "target": model["target"]["definition"],
         "cv_mae": cv["mae"]["mean"], "cv_mae_sd": cv["mae"]["sd"],
         "cv_r2": cv["r2"]["mean"],
+        # The age, sex and BMI model's accuracy, so the page can say what the recovery added.
+        "cv_mae_without_session": model["models"]["non_exercise"]["cv"]["mae"]["mean"],
+        "cv_r2_without_session": model["models"]["non_exercise"]["cv"]["r2"]["mean"],
         "interval_level": m["interval"]["level"],
         "interval_coverage": cv.get("interval_coverage", {}).get("mean"),
         "n_tests": model["dataset"].get("n_tests"), "n_people": model["dataset"].get("n_people"),

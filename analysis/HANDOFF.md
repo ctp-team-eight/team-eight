@@ -1,5 +1,7 @@
 # Handoff: Part 3, the fitness model
 
+> **Status: done.** The model, its evaluation and both JSON files are in place. See the model card in `analysis/README.md`, `notebooks/02_model.ipynb` and `pipeline/build_model.py`. This page is kept as the record of what was asked.
+
 For Mubasshir. Parts 1 (exploring the data) and 2 (running our C++ engine on real recoveries) are done. Part 3 is yours: train and evaluate the model that estimates VO2 max, and export it as two small JSON files the backend already knows how to read. The backend, database and demo data were built against placeholder files, so once your files replace them, the app uses your model with no code changes.
 
 **Please check in with Mark before your files go into the app** (metrics, chosen model, intervals: "CHECK-IN 3").

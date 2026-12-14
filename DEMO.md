@@ -21,7 +21,7 @@ docker run -p 8000:8000 -e MEDAID_COOKIE_SECURE=false medaid    # open http://lo
 | Login | Password | Who |
 |---|---|---|
 | `maria@medaid.test` | `demo1234` | Diabetic patient whose A1c improves over 7 years. Use this one |
-| `james@medaid.test` | `demo1234` | Patient with high blood pressure, for the privacy demo |
+| `james@medaid.test` | `demo1234` | Patient with high blood pressure, for the privacy demo. Has 8 synthetic recovery sessions ("Demo data"), so the fitness estimate and trend show right away |
 
 All data is synthetic. Re-running the script resets the default SQLite database. Set `DATABASE_URL` to use a persistent PostgreSQL database. See the [database setup](database/README.md#run-the-demo-on-postgresql).
 
@@ -41,7 +41,27 @@ All data is synthetic. Re-running the script resets the default SQLite database.
 8. **API docs:** http://localhost:8000/docs. Each endpoint can be tried live there.
 9. **Privacy:** log out, then log in as James. He sees only his own data. Patient IDs never appear in URLs, because the server works out the patient from the session cookie.
 10. **Live heart rate** (`/live`, as James). Click **Connect heart-rate strap** (Chrome or Edge, with Bluetooth on) or **Simulate readings**. A reading goes to the server about once a second, and every 2 seconds the page shows what the server saved, with the engine's time-weighted average over the whole session (up to an hour). Same trapezoid rule as A1c, in minutes instead of years, but gaps where the strap was off are skipped and sensor spikes are removed (red ×). **Clear for next person** stops the strap or Simulate and erases the readings.
-11. **Heart-rate recovery** (same page). Do about 15 squats, then stand still. The engine marks the **Peak** by itself, and after 30 s the orange recovery curve and the results appear: the drop in the first minute (HRR₆₀) and the time constant τ. Watch the ± error bars shrink as more of the recovery comes in. With Simulate, one cycle (rest, exercise, recovery) takes about 3 minutes, and the engine should find τ close to the simulator's 38 s.
+11. **Heart-rate recovery** (same page). Follow **The test** card: stand still 1 minute, press **Start squat pacer** and do 30 squats in 45 seconds (down on one beat, up on the next), then stand still 2 minutes. The engine marks the **Peak** by itself, and after 30 s the orange recovery curve and the results appear: the drop in the first minute (HRR₆₀) and the time constant τ. Watch the ± error bars shrink as more of the recovery comes in. With Simulate, one cycle (rest, exercise, recovery) takes about 3 minutes, and the engine should find τ close to the simulator's 38 s.
+
+12. **Fitness estimate** (same page, as James). The **Your fitness estimate** card appears once a recovery is saved (James already has a demo history, labeled **Demo data**):
+    - "About **44.8** mL/kg/min, likely between 36.1 and 53.7 (80% range)". Below it, the two ranges side by side: with the recovery vs **age, sex and BMI alone (46.4)**. The recovery moved the estimate by −1.6.
+    - The yellow note: **τ is outside what the model learned from**. Squat recoveries are faster than any treadmill recovery in the data, so the value is capped and flagged.
+    - **Percentiles** among men 40+ in the dataset (48th for VO2 max, 40th for HRR₆₀), each with its caveat (mostly athletes).
+    - **Your recovery over time**: HRR₆₀ over 8 weekly sessions with the trend line, "Getting faster, +30%". Say that **this is the most meaningful part**, because it compares James with himself, doing the same test.
+    - **How this works**: the dataset, the accuracy (±5.4), "not a diagnosis".
+13. **Maria's fitness card** asks for her height (**Add your details → Go to My data**). On **My data**, the new form takes height, weight, date of birth and sex. Try a height of 50 to show the field error, then 165. Her weight comes from her latest lab result unless she types one.
+14. **Doctor link:** a measured drop of 12 bpm or less shows "Consider discussing your recovery with a doctor" with **Find a cardiologist**, which opens `/providers?specialty=cardiology` already filtered. (Not on James's demo data: his drops are 22–31 bpm.)
+
+**Before presenting, reset the database** (`./run-demo.sh` does it). Pressing **Simulate** as James adds a "Simulated" session whose HRR₆₀ is about 48 bpm, against his ~30. The simulator's "squats" are harder than his, so his trend jumps to "+111%". That's a live example of why sessions are only comparable with the same protocol, worth showing on purpose but not by accident.
+
+### Explaining the fitness model (2 minutes)
+
+- **Question:** do our engine's recovery numbers improve a fitness estimate beyond age, sex and BMI?
+- **Data:** 992 maximal treadmill tests from a sports lab (PhysioNet), with heart rate and measured VO2 max. We ran **our C++ engine** on each real recovery and kept the 847 where it measured from the real end of the effort.
+- **Evaluation:** 5-fold cross-validation **grouped by person**, so the model is always tested on people it never saw. Error 5.58 → **5.42** mL/kg/min, R² 0.32 → **0.36**: real but small. A random forest did worse, so a simple linear model is enough.
+- **Honest range:** the 80% range held the true value **80.3%** of the time on held-out people.
+- **Domain shift:** treadmill τ ≈ 106 s, squat τ ≈ 40 s. Effort alone can move the estimate by about 5 mL/kg/min, hence the fixed protocol with a pacer, and the trend as the headline.
+- **Not for:** disease or risk prediction (the data has no health outcomes). Always "estimate, not a diagnosis".
 
 ### Explaining the recovery engine
 
@@ -65,7 +85,8 @@ Website (React + TypeScript, Vite)  ->  Server (FastAPI)  ->  Database (SQLite o
 | Engine | `engine/` | Cleans readings, trapezoid integration, linear interpolation, time-weighted averages, spike and gap handling, heart-rate recovery fit (Levenberg–Marquardt). Tested in C++ (Catch2) and Python, checked against SciPy |
 | Backend | `backend/app/` | Login with hashed passwords and `HttpOnly` session cookies, `/me` patient routes, analytics through the engine, provider search, access log, one error format |
 | Database | `database/` | `migrations/001_init.sql` holds the tables. `seeds/seed_demo.py` generates the synthetic patients, labs, visits and providers |
-| Frontend | `frontend/src/` | Landing, login and signup, dashboard with chart, providers, My data, About, Live |
+| Frontend | `frontend/src/` | Landing, login and signup, dashboard with chart, providers, My data (with the body measurements form), About, Live (test protocol and pacer, fitness estimate, recovery history) |
+| Analysis | `analysis/` | The fitness model, trained offline on PhysioNet treadmill tests (`pipeline/build_model.py`). The backend reads only its two JSON files in `backend/app/data/` |
 | Live | `frontend/src/live/heartRate.ts`, `backend/app/routers/live.py` | Reads a Bluetooth heart-rate strap in Chrome (Web Bluetooth), saves each reading, and averages them with the engine |
 | Deploy | `Dockerfile` | One container builds the site and engine. FastAPI serves both. The container uses SQLite by default or PostgreSQL via `DATABASE_URL` |
 
@@ -75,6 +96,16 @@ Website (React + TypeScript, Vite)  ->  Server (FastAPI)  ->  Database (SQLite o
 cd ~/projects/ctp_proj/team-eight
 backend/.venv/bin/python -m pytest backend/tests -q      # API tests, incl. patient isolation
 cd engine && ../backend/.venv/bin/pip install -q ".[test]" && ../backend/.venv/bin/python -m pytest -q   # engine
+cd ..
+analysis/.venv/bin/python -m pytest analysis/tests -q   # the fitness model pipeline (synthetic data, no download)
+(cd frontend && npm run build && npm run lint)          # type-check, build and lint the website
+```
+
+To rebuild the fitness model from the raw data (setup in [analysis/README.md](analysis/README.md#run-it)):
+
+```bash
+analysis/.venv/bin/python analysis/pipeline/download.py      # once: the PhysioNet dataset
+analysis/.venv/bin/python analysis/pipeline/build_model.py   # model files, metrics, notebook and charts (~3 min)
 ```
 
 ## Demo shortcuts (not production-ready yet)

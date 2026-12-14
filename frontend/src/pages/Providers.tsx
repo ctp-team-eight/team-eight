@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useSearchParams } from "react-router";
 import axios from "../api/axios";
 import { errorMessage } from "../api/errors";
 import SiteHeader from "../components/SiteHeader";
@@ -12,18 +13,25 @@ const STATUS_LABEL = {
    in_network: "In network",
 };
 
+const DEFAULT_ZIP = "10027";
+
 const Providers = () => {
+   // A link such as /providers?specialty=cardiology (from the fitness card) starts the search
+   // with that specialty, and a zip if it has one.
+   const [params, setParams] = useSearchParams();
+   const initialSpecialty = params.get("specialty") ?? "";
+   const initialZip = params.get("zip") ?? DEFAULT_ZIP;
    const [specialties, setSpecialties] = useState<Specialty[]>([]);
-   const [specialty, setSpecialty] = useState("");
-   const [zip, setZip] = useState("10027");
+   const [specialty, setSpecialty] = useState(initialSpecialty);
+   const [zip, setZip] = useState(initialZip);
    const [radius, setRadius] = useState("5");
    const [medicare, setMedicare] = useState(false);
    const [results, setResults] = useState<Page<Provider> | null>(null);
    const [error, setError] = useState<string | null>(null);
    // The submitted search. Changing it runs the request below.
    const [query, setQuery] = useState({
-      specialty: "",
-      zip: "10027",
+      specialty: initialSpecialty,
+      zip: initialZip,
       radius: "5",
       medicare: false,
    });
@@ -32,6 +40,11 @@ const Providers = () => {
       e.preventDefault();
       setError(null);
       setQuery({ specialty, zip, radius, medicare });
+      // Keep the URL in step, so the search can be shared or reloaded.
+      const next = new URLSearchParams();
+      if (specialty) next.set("specialty", specialty);
+      if (zip && zip !== DEFAULT_ZIP) next.set("zip", zip);
+      setParams(next, { replace: true });
    }
 
    useEffect(() => {

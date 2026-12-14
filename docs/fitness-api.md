@@ -2,7 +2,7 @@
 
 The endpoints behind the fitness estimate: what the Live and Profile pages need. Everything follows [api-conventions.md](api-conventions.md): base path `/api/v1`, `snake_case`, the patient comes from the session cookie (never from the URL), errors in the shared shape, and "not enough data yet" is a `200` with a `status`. The live spec is at http://localhost:8000/docs (tags **me** and **fitness**).
 
-Every example below is a **real response** from the API on the demo database, with the **placeholder model** (invented numbers, see `about.model_is_placeholder`). The numbers will change when the trained model replaces the placeholder; the shapes won't.
+Every example below is a **real response** from the API on the demo database, with the **trained model** (`backend/app/data/fitness_model.json`, built by `analysis/pipeline/build_model.py`; see the model card in `analysis/README.md`). Rerunning the pipeline can change the numbers, never the shapes.
 
 ## What the pages do
 
@@ -21,7 +21,9 @@ Every example below is a **real response** from the API on the demo database, wi
 
 **Providers page** (`/providers`): the doctor link is `/providers?specialty=cardiology`. **The page doesn't read query parameters yet**: it should start with `specialty` (and `zip`, if present) from the URL.
 
-**Placeholder banner:** while `about.model_is_placeholder` is `true`, show a clear banner on the estimate, such as "Placeholder model: these numbers are made up for development".
+**Placeholder banner:** while `about.model_is_placeholder` is `true`, show a clear banner on the estimate, such as "Placeholder model: these numbers are made up for development". The shipped model is trained, so the banner doesn't show; it comes back by itself if a placeholder file is ever used again.
+
+**The test protocol:** effort changes HRR60 as much as the model's whole error, so the Live page shows one fixed test before the session and a pacer for it: stand still 1 minute, **30 squats in 45 seconds** (one every 1.5 s, the exercise of the Ruffier test as used by Sartor et al., *PLoS One* 2016, https://doi.org/10.1371/journal.pone.0168154), then stand still 2 minutes. The `how_to_test` recommendation says the same (`frontend/src/live/protocol.ts` and `TEST_PROTOCOL` in `backend/app/services/fitness.py` must agree).
 
 ## `GET /me/fitness`
 
@@ -60,24 +62,26 @@ The latest estimate, percentiles, trend and recommendations. Read access is logg
     "resting_bpm": 80.9,
     "r_squared": 0.988,
     "n_readings": 167,
-    "vo2max_estimate": 46.2,
-    "vo2max_low": 38.2,
-    "vo2max_high": 54.2,
-    "model_version": "placeholder"
+    "vo2max_estimate": 44.8,
+    "vo2max_low": 36.0,
+    "vo2max_high": 53.7,
+    "model_version": "2026-12-14"
   },
   "estimate": {
-    "vo2max": 46.2,
-    "low": 38.2,
-    "high": 54.2,
+    "vo2max": 44.8,
+    "low": 36.1,
+    "high": 53.7,
     "level": 0.8,
     "unit": "mL/kg/min",
     "model": "with_recovery",
-    "outside_training_range": []
+    "outside_training_range": [
+      "tau"
+    ]
   },
   "estimate_without_session": {
-    "vo2max": 45.6,
-    "low": 36.6,
-    "high": 54.6,
+    "vo2max": 46.4,
+    "low": 37.5,
+    "high": 55.4,
     "level": 0.8,
     "unit": "mL/kg/min",
     "model": "non_exercise",
@@ -87,12 +91,12 @@ The latest estimate, percentiles, trend and recommendations. Read access is logg
     "vo2max": {
       "metric": "vo2max",
       "status": "ok",
-      "value": 46.2,
+      "value": 44.8,
       "unit": "mL/kg/min",
       "sex": "male",
       "age_band": "40+",
       "n_people": 120,
-      "percentile": 51,
+      "percentile": 48,
       "bound": null,
       "caveat": "Compared with people who did a maximal treadmill test at a sports medicine lab, mostly athletes. Not general population norms."
     },
@@ -103,10 +107,10 @@ The latest estimate, percentiles, trend and recommendations. Read access is logg
       "unit": "bpm",
       "sex": "male",
       "age_band": "40+",
-      "n_people": 120,
-      "percentile": 53,
+      "n_people": 103,
+      "percentile": 40,
       "bound": null,
-      "caveat": "Measured after a maximal treadmill run with a walking recovery. A home session of squats starts from a lower peak, so its drop is usually smaller: treat this comparison as rough."
+      "caveat": "Measured after a maximal treadmill run with a walking recovery. A home session of squats is a much smaller effort, and its drop depends on how hard you went: treat this comparison as rough."
     }
   },
   "trend": {
@@ -138,17 +142,19 @@ The latest estimate, percentiles, trend and recommendations. Read access is logg
     }
   ],
   "about": {
-    "model_is_placeholder": true,
-    "model_description": "PLACEHOLDER linear model on age, sex, BMI, HRR60 and tau",
-    "trained_on": "2000-01-01",
+    "model_is_placeholder": false,
+    "model_description": "Ridge regression on age, sex, BMI, HRR60 and tau, trained on maximal treadmill tests",
+    "trained_on": "2026-12-14",
     "target": "Highest 30-second average of VO2 during the effort, divided by body weight",
-    "cv_mae": 6.0,
-    "cv_mae_sd": 0.3,
-    "cv_r2": 0.25,
+    "cv_mae": 5.422,
+    "cv_mae_sd": 0.239,
+    "cv_r2": 0.357,
+    "cv_mae_without_session": 5.583,
+    "cv_r2_without_session": 0.322,
     "interval_level": 0.8,
-    "interval_coverage": 0.8,
-    "n_tests": 0,
-    "n_people": 0,
+    "interval_coverage": 0.803,
+    "n_tests": 847,
+    "n_people": 746,
     "dataset_citation": "Mongin D, García Romero J, Alvero Cruz JR. Treadmill Maximal Exercise Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga (version 1.0.1). PhysioNet, 2021. https://doi.org/10.13026/7ezk-j442",
     "dataset_doi": "https://doi.org/10.13026/7ezk-j442",
     "license_note": "Derived data, CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/): computed from the dataset above. Non-commercial use only, with this citation.",
@@ -222,8 +228,8 @@ Notes:
     {
       "code": "how_to_test",
       "title": "How to do a good test",
-      "text": "Wear the band on your upper arm. Connect it, then rest for 20 seconds. Do 25 to 30 squats, then stand still for 2 minutes. Do it the same way each time, about once a week.",
-      "reason": "With 3 or more sessions done the same way, we can show your trend.",
+      "text": "Wear the band on your upper arm and connect it. Stand still for 1 minute, do 30 squats in 45 seconds (one every 1.5 seconds), then stand still for 2 minutes. Do it the same way each time, about once a week.",
+      "reason": "How hard you exercise changes the result a lot, so only sessions done the same way can be compared. With 3 or more, we can show your trend.",
       "source": null,
       "link": null
     }
@@ -250,9 +256,9 @@ Notes:
   "latest_session": null,
   "estimate": null,
   "estimate_without_session": {
-    "vo2max": 48.2,
-    "low": 39.2,
-    "high": 57.2,
+    "vo2max": 49.2,
+    "low": 40.3,
+    "high": 58.2,
     "level": 0.8,
     "unit": "mL/kg/min",
     "model": "non_exercise",
@@ -312,8 +318,8 @@ Shape: `{code, title, text, reason, source, link}`. `source` is `{label, url}` (
 {
   "code": "how_to_test",
   "title": "How to do a good test",
-  "text": "Wear the band on your upper arm. Connect it, then rest for 20 seconds. Do 25 to 30 squats, then stand still for 2 minutes. Do it the same way each time, about once a week.",
-  "reason": "With 3 or more sessions done the same way, we can show your trend.",
+  "text": "Wear the band on your upper arm and connect it. Stand still for 1 minute, do 30 squats in 45 seconds (one every 1.5 seconds), then stand still for 2 minutes. Do it the same way each time, about once a week.",
+  "reason": "How hard you exercise changes the result a lot, so only sessions done the same way can be compared. With 3 or more, we can show your trend.",
   "source": null,
   "link": null
 }
@@ -346,6 +352,7 @@ Build it from `about`:
 - **Data:** `dataset_citation`, linked to `dataset_doi`.
 - **Model:** `model_description`, trained on `n_tests` tests from `n_people` people.
 - **Accuracy:** "typical error ± `cv_mae` mL/kg/min (cross-validated)"; "the `interval_level` range held the true value `interval_coverage` of the time".
+- **What the recovery added:** `cv_mae_without_session` and `cv_r2_without_session` are the same metrics for the age, sex and BMI model, so the page can say "typical error 5.4 instead of 5.6 with age, sex and BMI alone". Show it next to `estimate_without_session`.
 - **Disclaimer:** `disclaimer`.
 - **License:** `license_note`, in small print.
 
@@ -367,10 +374,10 @@ The saved recovery results, **newest first**, with the usual pagination (`limit`
       "resting_bpm": 80.9,
       "r_squared": 0.988,
       "n_readings": 167,
-      "vo2max_estimate": 46.2,
-      "vo2max_low": 38.2,
-      "vo2max_high": 54.2,
-      "model_version": "placeholder"
+      "vo2max_estimate": 44.8,
+      "vo2max_low": 36.0,
+      "vo2max_high": 53.7,
+      "model_version": "2026-12-14"
     },
     {
       "peak_at": "2026-11-13T18:30:33.000Z",
@@ -383,10 +390,10 @@ The saved recovery results, **newest first**, with the usual pagination (`limit`
       "resting_bpm": 75.5,
       "r_squared": 0.967,
       "n_readings": 154,
-      "vo2max_estimate": 45.5,
-      "vo2max_low": 37.5,
-      "vo2max_high": 53.5,
-      "model_version": "placeholder"
+      "vo2max_estimate": 44.1,
+      "vo2max_low": 35.4,
+      "vo2max_high": 53.0,
+      "model_version": "2026-12-14"
     }
   ],
   "total": 8,
@@ -603,6 +610,8 @@ export interface FitnessAbout {
    cv_mae: number;
    cv_mae_sd: number;
    cv_r2: number;
+   cv_mae_without_session: number; // the age, sex and BMI model, for comparison
+   cv_r2_without_session: number;
    interval_level: number;
    interval_coverage: number | null;
    n_tests: number | null;

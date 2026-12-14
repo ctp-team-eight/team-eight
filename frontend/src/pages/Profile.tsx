@@ -2,6 +2,7 @@ import { useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import axios from "../api/axios";
 import { errorMessage } from "../api/errors";
+import BodyForm from "../components/BodyForm";
 import SiteHeader from "../components/SiteHeader";
 import { AuthContext } from "../context/AuthContext";
 import type { AccessLogEntry, Page, Profile as ProfileT } from "../types/api";
@@ -45,7 +46,9 @@ const Profile = () => {
             <section className="page-intro">
                <p className="eyebrow-text">My data</p>
                <h1>Your profile and privacy</h1>
-               <p className="muted">See who has read your records, and take a copy of your data.</p>
+               <p className="muted">
+                  Your details for the fitness estimate, who has read your records, and a copy of your data.
+               </p>
             </section>
 
             {profile && (
@@ -57,6 +60,16 @@ const Profile = () => {
                      <div><dt>Date of birth</dt><dd>{profile.birth_date}</dd></div>
                      <div><dt>Sex</dt><dd>{profile.sex}</dd></div>
                      <div><dt>Zip code</dt><dd>{profile.zip}</dd></div>
+                     <div><dt>Height</dt><dd>{profile.height_cm !== null ? `${profile.height_cm} cm` : "not entered"}</dd></div>
+                     <div>
+                        <dt>Weight</dt>
+                        <dd>
+                           {profile.weight_kg !== null ? `${profile.weight_kg} kg` : "not entered"}
+                           {profile.weight_source === "lab_record" && (
+                              <span className="muted small"> (from your lab result{profile.weight_date ? ` of ${profile.weight_date}` : ""})</span>
+                           )}
+                        </dd>
+                     </div>
                   </dl>
                   <div className="actions">
                      {/* A plain link, so the browser downloads the file with the session cookie. */}
@@ -67,6 +80,8 @@ const Profile = () => {
                   </div>
                </section>
             )}
+
+            {profile && <BodyForm profile={profile} onSaved={setProfile} />}
 
             <section className="card">
                <h2>Access log</h2>

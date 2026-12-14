@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import axios from "../api/axios";
 import { errorMessage } from "../api/errors";
+import FitnessCard from "../components/FitnessCard";
 import LiveChart from "../components/LiveChart";
 import RecoveryCard from "../components/RecoveryCard";
+import RecoveryHistory from "../components/RecoveryHistory";
 import SiteHeader from "../components/SiteHeader";
+import TestProtocol from "../components/TestProtocol";
 import { bluetoothSupported, connectHeartRateStrap, type Strap } from "../live/heartRate";
 import { createSimulator, type SimPhase } from "../live/simulate";
-import type { LiveSummary } from "../types/api";
+import type { Fitness, LiveSummary, Page, RecoverySession } from "../types/api";
 
 import "./Pages.css";
 
 const WINDOW_MINUTES = 60; // the whole session, up to an hour
 const POLL_MS = 2000; // ask the server for the latest readings this often
 const SEND_MS = 1000; // send at most one reading a second
+// While a recovery result is shown, its saved row keeps improving: ask for the fitness
+// estimate again at most this often (docs/fitness-api.md).
+const FITNESS_MS = 10_000;
 
 type Mode = "idle" | "connecting" | "strap" | "simulating";
 
@@ -36,6 +42,38 @@ const Live = () => {
    // arrives, so it can't put the old readings back on the screen.
    const generation = useRef(0);
    const supported = bluetoothSupported();
+   const [fitness, setFitness] = useState<Fitness | null>(null);
+   const [sessions, setSessions] = useState<RecoverySession[]>([]);
+   const lastFitness = useRef(0);
+
+   // The estimate and the saved history (newest first from the API, oldest first for the chart).
+   const loadFitness = useCallback(() => {
+      lastFitness.current = Date.now();
+      Promise.all([
+         axios.get<Fitness>("/me/fitness"),
+         axios.get<Page<RecoverySession>>("/me/recovery-sessions", { params: { limit: 100 } }),
+      ])
+         .then(([f, h]) => {
+            setFitness(f.data);
+            setSessions([...h.data.items].reverse());
+         })
+         .catch((err) => setError(errorMessage(err)));
+   }, []);
+
+   useEffect(() => loadFitness(), [loadFitness]);
+
+   // A new result (status "ok", or a new peak while ok): load the estimate now, then at most
+   // every FITNESS_MS while the result stays on screen.
+   const recovery = summary?.recovery;
+   const resultKey = recovery?.status === "ok" ? `${recovery.peak_at}|${recovery.session_saved}` : null;
+   useEffect(() => {
+      if (resultKey === null) return;
+      if (Date.now() - lastFitness.current > POLL_MS) loadFitness();
+      const timer = window.setInterval(() => {
+         if (Date.now() - lastFitness.current >= FITNESS_MS) loadFitness();
+      }, 1000);
+      return () => window.clearInterval(timer);
+   }, [resultKey, loadFitness]);
 
    const refresh = useCallback(() => {
       const started = generation.current;
@@ -193,6 +231,8 @@ const Live = () => {
                )}
             </section>
 
+            <TestProtocol />
+
             <section className="card">
                <div className="live-now">
                   <div>
@@ -253,6 +293,12 @@ const Live = () => {
             </section>
 
             {summary && summary.readings.length > 0 && <RecoveryCard recovery={summary.recovery} />}
+
+            {/* The estimate appears once a valid recovery has been saved (or to ask for the profile). */}
+            {fitness && (fitness.status === "ok" || fitness.status === "missing_profile") && (
+               <FitnessCard fitness={fitness} />
+            )}
+            {fitness && <RecoveryHistory sessions={sessions} trend={fitness.trend} />}
          </main>
       </div>
    );
