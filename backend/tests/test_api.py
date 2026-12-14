@@ -1,71 +1,11 @@
-"""API tests against a freshly seeded copy of the demo database."""
+"""API tests against a freshly seeded copy of the demo database (fixtures in conftest.py)."""
 
-import importlib.util
 import math
-import os
-from pathlib import Path
-from uuid import uuid4
 
-import psycopg
 import pytest
 from fastapi.testclient import TestClient
-from psycopg import sql
-from psycopg.conninfo import make_conninfo
 
-from app.core import config
-
-SEED = Path(__file__).resolve().parents[2] / "database" / "seeds" / "seed_demo.py"
-PASSWORD = "demo1234"
-
-
-@pytest.fixture(scope="module")
-def seed():
-    spec = importlib.util.spec_from_file_location("seed_demo", SEED)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
-@pytest.fixture(scope="module")
-def postgres_url():
-    base_url = os.getenv("MEDAID_TEST_DATABASE_URL")
-    if not base_url:
-        yield None
-        return
-    schema = f"medaid_test_{uuid4().hex}"
-    with psycopg.connect(base_url, autocommit=True) as admin:
-        admin.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(schema)))
-        try:
-            yield make_conninfo(base_url, options=f"-c search_path={schema}")
-        finally:
-            admin.execute(sql.SQL("DROP SCHEMA {} CASCADE").format(sql.Identifier(schema)))
-
-
-@pytest.fixture(scope="module")
-def app(tmp_path_factory, seed, postgres_url):
-    # A tiny stand-in for the built website, so the route that serves it is tested.
-    dist = tmp_path_factory.mktemp("dist")
-    (dist / "index.html").write_text("<html>MedAid app</html>")
-    (dist / "assets").mkdir()
-    (dist / "assets" / "app.js").write_text("console.log('app')")
-    with pytest.MonkeyPatch.context() as settings:
-        settings.setattr(config, "DATABASE_URL", postgres_url)
-        settings.setattr(config, "FRONTEND_DIST", dist)
-        if postgres_url:
-            seed.seed_postgres(postgres_url)
-        else:
-            db = tmp_path_factory.mktemp("db") / "medaid.db"
-            seed.build(db)
-            settings.setattr(config, "DB_PATH", db)
-        from app.main import app as fastapi_app
-        yield fastapi_app
-
-
-def login(app, email):
-    client = TestClient(app)
-    r = client.post("/api/v1/auth/login", json={"email": email, "password": PASSWORD})
-    assert r.status_code == 200, r.text
-    return client
+from .conftest import PASSWORD, login
 
 
 def test_health(app):
@@ -299,6 +239,28 @@ def test_live_recovery_is_measured_after_exercise(app, monkeypatch):
     assert r["curve"][0]["recorded_at"] == r["peak_at"]
     assert r["curve"][-1]["recorded_at"] <= body["latest"]["recorded_at"]
     assert body["gaps"] == 0 and {p["segment"] for p in body["readings"]} == {0}
+    c.delete("/api/v1/me/live/readings")
+
+
+def test_live_recovery_needs_the_climb_before_the_peak(app, monkeypatch):
+    # The strap was connected after exercising: the readings start at the peak and only fall.
+    # Without the climb the real peak is unknown, so no result is shown and nothing is saved.
+    from datetime import datetime, timedelta, timezone
+
+    from app.services import live
+
+    c = login(app, "maria@medaid.test")
+    c.delete("/api/v1/me/live/readings")
+    saved_before = c.get("/api/v1/me/recovery-sessions").json()["total"]
+    start = datetime.now(timezone.utc) - timedelta(minutes=10)
+    _post_session(c, live, monkeypatch, start, _exercise(rest_s=0, exercise_s=0, recovery_s=150))
+    monkeypatch.setattr(live, "_now", lambda: start + timedelta(seconds=160))
+
+    r = c.get("/api/v1/me/live").json()["recovery"]
+    assert r["status"] == "no_exercise"
+    assert r["peak_at"] is None and r["tau_seconds"] is None and r["curve"] == []
+    assert r["session_saved"] is False
+    assert c.get("/api/v1/me/recovery-sessions").json()["total"] == saved_before
     c.delete("/api/v1/me/live/readings")
 
 

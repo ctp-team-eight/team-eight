@@ -1,0 +1,228 @@
+{
+  "format_version": 1,
+  "placeholder": false,
+  "target": {
+    "name": "vo2max",
+    "unit": "mL/kg/min",
+    "definition": "Highest 30-second average of VO2 during the effort, divided by body weight"
+  },
+  "dataset": {
+    "title": "Treadmill Maximal Exercise Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga",
+    "version": "1.0.1",
+    "doi": "https://doi.org/10.13026/7ezk-j442",
+    "citation": "Mongin D, García Romero J, Alvero Cruz JR. Treadmill Maximal Exercise Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga (version 1.0.1). PhysioNet, 2021. https://doi.org/10.13026/7ezk-j442",
+    "license": "CC BY-NC-SA 4.0",
+    "license_note": "Derived data, CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/): computed from the dataset above. Non-commercial use only, with this citation.",
+    "n_tests": 847,
+    "n_people": 746
+  },
+  "trained_on": "2026-12-14",
+  "random_seed": 8,
+  "features": {
+    "age": {
+      "unit": "years",
+      "description": "Age on the day of the test"
+    },
+    "sex_female": {
+      "unit": null,
+      "description": "1 for female, 0 for male, as recorded in the dataset"
+    },
+    "bmi": {
+      "unit": "kg/m²",
+      "description": "Weight / height², from the profile"
+    },
+    "hrr60": {
+      "unit": "bpm",
+      "description": "Measured drop in the first 60 s (engine hrr_observed); the curve value (engine hrr) when no reading is near 60 s"
+    },
+    "tau": {
+      "unit": "s",
+      "description": "Recovery time constant from the engine's curve fit"
+    }
+  },
+  "models": {
+    "with_recovery": {
+      "kind": "linear",
+      "description": "Ridge regression on age, sex, BMI, HRR60 and tau, trained on maximal treadmill tests",
+      "features": [
+        "age",
+        "sex_female",
+        "bmi",
+        "hrr60",
+        "tau"
+      ],
+      "center": {
+        "age": 29.034458,
+        "sex_female": 0.152302,
+        "bmi": 23.882029,
+        "hrr60": 33.226362,
+        "tau": 128.478424
+      },
+      "scale": {
+        "age": 9.920568,
+        "sex_female": 0.359314,
+        "bmi": 2.849528,
+        "hrr60": 8.549531,
+        "tau": 71.451283
+      },
+      "intercept": 46.823542,
+      "coefficients": {
+        "age": -0.228551,
+        "sex_female": -3.757527,
+        "bmi": -3.650942,
+        "hrr60": 2.140757,
+        "tau": 0.979227
+      },
+      "training_range": {
+        "age": [
+          14.1,
+          55.454
+        ],
+        "sex_female": [
+          0.0,
+          1.0
+        ],
+        "bmi": [
+          17.87,
+          34.154
+        ],
+        "hrr60": [
+          17.172,
+          54.923
+        ],
+        "tau": [
+          43.88,
+          436.707
+        ]
+      },
+      "alpha": 3.1622776601683795,
+      "interval": {
+        "level": 0.8,
+        "lower": -8.57,
+        "upper": 8.73,
+        "method": "Cross-validated residual quantiles (10th and 90th percentiles of the out-of-fold errors, grouped 5-fold CV)"
+      },
+      "interval_by_sex": {
+        "female": {
+          "lower": -7.3,
+          "upper": 6.86
+        },
+        "male": {
+          "lower": -8.71,
+          "upper": 8.97
+        }
+      },
+      "cv": {
+        "folds": 5,
+        "grouped_by": "participant",
+        "n_tests": 847,
+        "seed": 8,
+        "mae": {
+          "mean": 5.422,
+          "sd": 0.239
+        },
+        "rmse": {
+          "mean": 6.942,
+          "sd": 0.36
+        },
+        "r2": {
+          "mean": 0.357,
+          "sd": 0.019
+        },
+        "interval_coverage": {
+          "mean": 0.803,
+          "sd": 0.029,
+          "by_sex": {
+            "female": 0.806,
+            "male": 0.802
+          },
+          "how": "Held-out people: in each fold the range comes from the training part only, then is checked on the test part"
+        }
+      }
+    },
+    "non_exercise": {
+      "kind": "linear",
+      "description": "Ridge regression on age, sex and BMI only, trained on maximal treadmill tests",
+      "features": [
+        "age",
+        "sex_female",
+        "bmi"
+      ],
+      "center": {
+        "age": 29.034458,
+        "sex_female": 0.152302,
+        "bmi": 23.882029
+      },
+      "scale": {
+        "age": 9.920568,
+        "sex_female": 0.359314,
+        "bmi": 2.849528
+      },
+      "intercept": 46.823542,
+      "coefficients": {
+        "age": -0.281648,
+        "sex_female": -4.053271,
+        "bmi": -3.985806
+      },
+      "training_range": {
+        "age": [
+          14.1,
+          55.454
+        ],
+        "sex_female": [
+          0.0,
+          1.0
+        ],
+        "bmi": [
+          17.87,
+          34.154
+        ]
+      },
+      "alpha": 1.0,
+      "interval": {
+        "level": 0.8,
+        "lower": -8.85,
+        "upper": 8.7,
+        "method": "Cross-validated residual quantiles (10th and 90th percentiles of the out-of-fold errors, grouped 5-fold CV)"
+      },
+      "interval_by_sex": {
+        "female": {
+          "lower": -7.75,
+          "upper": 7.0
+        },
+        "male": {
+          "lower": -8.95,
+          "upper": 8.99
+        }
+      },
+      "cv": {
+        "folds": 5,
+        "grouped_by": "participant",
+        "n_tests": 847,
+        "seed": 8,
+        "mae": {
+          "mean": 5.583,
+          "sd": 0.229
+        },
+        "rmse": {
+          "mean": 7.124,
+          "sd": 0.366
+        },
+        "r2": {
+          "mean": 0.322,
+          "sd": 0.029
+        },
+        "interval_coverage": {
+          "mean": 0.797,
+          "sd": 0.026,
+          "by_sex": {
+            "female": 0.775,
+            "male": 0.801
+          },
+          "how": "Held-out people: in each fold the range comes from the training part only, then is checked on the test part"
+        }
+      }
+    }
+  },
+  "notes": "Values outside training_range (1st to 99th percentile of the training data) are clamped. Trained on maximal treadmill tests with a walking recovery; a home test of squats is a different, much smaller effort (see analysis/README.md, model card). An estimate for education, not a diagnosis."
+}

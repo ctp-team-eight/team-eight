@@ -1,0 +1,394 @@
+{
+  "note": "Derived data, CC BY-NC-SA 4.0. Mongin D, García Romero J, Alvero Cruz JR. Treadmill Maximal Exercise Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga (version 1.0.1). PhysioNet, 2021. https://doi.org/10.13026/7ezk-j442",
+  "seed": 8,
+  "folds": 5,
+  "n_tests": 847,
+  "n_people": 746,
+  "comparison": {
+    "mean": {
+      "label": "Mean of the training data",
+      "mae": {
+        "mean": 6.985,
+        "sd": 0.268
+      },
+      "rmse": {
+        "mean": 8.706,
+        "sd": 0.358
+      },
+      "r2": {
+        "mean": -0.012,
+        "sd": 0.02
+      }
+    },
+    "ols_non_exercise": {
+      "label": "Age, sex, BMI (linear)",
+      "mae": {
+        "mean": 5.583,
+        "sd": 0.229
+      },
+      "rmse": {
+        "mean": 7.124,
+        "sd": 0.366
+      },
+      "r2": {
+        "mean": 0.322,
+        "sd": 0.029
+      }
+    },
+    "non_exercise": {
+      "label": "Age, sex, BMI (ridge)",
+      "mae": {
+        "mean": 5.583,
+        "sd": 0.229
+      },
+      "rmse": {
+        "mean": 7.124,
+        "sd": 0.366
+      },
+      "r2": {
+        "mean": 0.322,
+        "sd": 0.029
+      }
+    },
+    "ols_hrr60": {
+      "label": "+ HRR60 (linear)",
+      "mae": {
+        "mean": 5.447,
+        "sd": 0.249
+      },
+      "rmse": {
+        "mean": 6.979,
+        "sd": 0.363
+      },
+      "r2": {
+        "mean": 0.35,
+        "sd": 0.021
+      }
+    },
+    "ols_with_recovery": {
+      "label": "+ HRR60 and τ (linear)",
+      "mae": {
+        "mean": 5.422,
+        "sd": 0.238
+      },
+      "rmse": {
+        "mean": 6.941,
+        "sd": 0.359
+      },
+      "r2": {
+        "mean": 0.357,
+        "sd": 0.019
+      }
+    },
+    "with_recovery": {
+      "label": "+ HRR60 and τ (ridge)",
+      "mae": {
+        "mean": 5.422,
+        "sd": 0.239
+      },
+      "rmse": {
+        "mean": 6.942,
+        "sd": 0.36
+      },
+      "r2": {
+        "mean": 0.357,
+        "sd": 0.019
+      }
+    },
+    "random_forest": {
+      "label": "+ HRR60 and τ (random forest)",
+      "mae": {
+        "mean": 5.619,
+        "sd": 0.199
+      },
+      "rmse": {
+        "mean": 7.109,
+        "sd": 0.285
+      },
+      "r2": {
+        "mean": 0.325,
+        "sd": 0.033
+      }
+    }
+  },
+  "recovery_gain": {
+    "mae_diff_bootstrap_95": {
+      "mae_diff": -0.161,
+      "low": -0.267,
+      "high": -0.055
+    },
+    "repeated_cv": {
+      "shuffles": 20,
+      "folds": 100,
+      "mae_diff_mean": -0.147,
+      "r2_diff_mean": 0.0319,
+      "share_of_folds_better": 0.94
+    }
+  },
+  "errors_by_group": [
+    {
+      "model": "with_recovery",
+      "sex": "all",
+      "age_band": "all",
+      "n_tests": 847,
+      "n_people": 746,
+      "mae": 5.42,
+      "bias": 0.0
+    },
+    {
+      "model": "with_recovery",
+      "sex": "female",
+      "age_band": "all",
+      "n_tests": 129,
+      "n_people": 113,
+      "mae": 4.5,
+      "bias": 0.03
+    },
+    {
+      "model": "with_recovery",
+      "sex": "male",
+      "age_band": "all",
+      "n_tests": 718,
+      "n_people": 633,
+      "mae": 5.59,
+      "bias": -0.0
+    },
+    {
+      "model": "with_recovery",
+      "sex": "female",
+      "age_band": "under 18",
+      "n_tests": 22,
+      "n_people": 22,
+      "mae": 4.23,
+      "bias": -0.14
+    },
+    {
+      "model": "with_recovery",
+      "sex": "female",
+      "age_band": "18-29",
+      "n_tests": 68,
+      "n_people": 59,
+      "mae": 4.48,
+      "bias": 0.06
+    },
+    {
+      "model": "with_recovery",
+      "sex": "female",
+      "age_band": "30-39",
+      "n_tests": 25,
+      "n_people": 23,
+      "mae": 5.05,
+      "bias": 0.79
+    },
+    {
+      "model": "with_recovery",
+      "sex": "female",
+      "age_band": "40+",
+      "n_tests": 14,
+      "n_people": 13,
+      "mae": 4.0,
+      "bias": -1.22
+    },
+    {
+      "model": "with_recovery",
+      "sex": "male",
+      "age_band": "under 18",
+      "n_tests": 98,
+      "n_people": 81,
+      "mae": 6.01,
+      "bias": -0.35
+    },
+    {
+      "model": "with_recovery",
+      "sex": "male",
+      "age_band": "18-29",
+      "n_tests": 312,
+      "n_people": 280,
+      "mae": 5.52,
+      "bias": 0.32
+    },
+    {
+      "model": "with_recovery",
+      "sex": "male",
+      "age_band": "30-39",
+      "n_tests": 189,
+      "n_people": 172,
+      "mae": 5.46,
+      "bias": -0.45
+    },
+    {
+      "model": "with_recovery",
+      "sex": "male",
+      "age_band": "40+",
+      "n_tests": 119,
+      "n_people": 106,
+      "mae": 5.6,
+      "bias": 0.17
+    },
+    {
+      "model": "non_exercise",
+      "sex": "all",
+      "age_band": "all",
+      "n_tests": 847,
+      "n_people": 746,
+      "mae": 5.58,
+      "bias": 0.01
+    },
+    {
+      "model": "non_exercise",
+      "sex": "female",
+      "age_band": "all",
+      "n_tests": 129,
+      "n_people": 113,
+      "mae": 4.6,
+      "bias": 0.01
+    },
+    {
+      "model": "non_exercise",
+      "sex": "male",
+      "age_band": "all",
+      "n_tests": 718,
+      "n_people": 633,
+      "mae": 5.76,
+      "bias": 0.0
+    },
+    {
+      "model": "non_exercise",
+      "sex": "female",
+      "age_band": "under 18",
+      "n_tests": 22,
+      "n_people": 22,
+      "mae": 4.06,
+      "bias": -0.21
+    },
+    {
+      "model": "non_exercise",
+      "sex": "female",
+      "age_band": "18-29",
+      "n_tests": 68,
+      "n_people": 59,
+      "mae": 4.53,
+      "bias": 0.03
+    },
+    {
+      "model": "non_exercise",
+      "sex": "female",
+      "age_band": "30-39",
+      "n_tests": 25,
+      "n_people": 23,
+      "mae": 5.21,
+      "bias": 1.17
+    },
+    {
+      "model": "non_exercise",
+      "sex": "female",
+      "age_band": "40+",
+      "n_tests": 14,
+      "n_people": 13,
+      "mae": 4.71,
+      "bias": -1.77
+    },
+    {
+      "model": "non_exercise",
+      "sex": "male",
+      "age_band": "under 18",
+      "n_tests": 98,
+      "n_people": 81,
+      "mae": 5.68,
+      "bias": -0.57
+    },
+    {
+      "model": "non_exercise",
+      "sex": "male",
+      "age_band": "18-29",
+      "n_tests": 312,
+      "n_people": 280,
+      "mae": 5.74,
+      "bias": 0.47
+    },
+    {
+      "model": "non_exercise",
+      "sex": "male",
+      "age_band": "30-39",
+      "n_tests": 189,
+      "n_people": 172,
+      "mae": 5.79,
+      "bias": -0.64
+    },
+    {
+      "model": "non_exercise",
+      "sex": "male",
+      "age_band": "40+",
+      "n_tests": 119,
+      "n_people": 106,
+      "mae": 5.82,
+      "bias": 0.28
+    }
+  ],
+  "permutation_importance": {
+    "random_forest": {
+      "age": {
+        "mean": 0.092,
+        "sd": 0.07
+      },
+      "bmi": {
+        "mean": 1.149,
+        "sd": 0.178
+      },
+      "hrr60": {
+        "mean": 0.416,
+        "sd": 0.143
+      },
+      "sex_female": {
+        "mean": 1.175,
+        "sd": 0.153
+      },
+      "tau": {
+        "mean": 0.042,
+        "sd": 0.055
+      }
+    },
+    "with_recovery": {
+      "age": {
+        "mean": 0.013,
+        "sd": 0.01
+      },
+      "bmi": {
+        "mean": 1.466,
+        "sd": 0.125
+      },
+      "hrr60": {
+        "mean": 0.553,
+        "sd": 0.118
+      },
+      "sex_female": {
+        "mean": 1.498,
+        "sd": 0.109
+      },
+      "tau": {
+        "mean": 0.124,
+        "sd": 0.042
+      }
+    }
+  },
+  "intervals": {
+    "with_recovery": {
+      "mean": 0.803,
+      "sd": 0.029,
+      "by_sex": {
+        "female": 0.806,
+        "male": 0.802
+      },
+      "how": "Held-out people: in each fold the range comes from the training part only, then is checked on the test part"
+    },
+    "non_exercise": {
+      "mean": 0.797,
+      "sd": 0.026,
+      "by_sex": {
+        "female": 0.775,
+        "male": 0.801
+      },
+      "how": "Held-out people: in each fold the range comes from the training part only, then is checked on the test part"
+    }
+  }
+}

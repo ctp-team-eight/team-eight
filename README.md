@@ -20,8 +20,9 @@ The demo runs on a free server that sleeps when nobody uses it, so **the first l
 - **Time-weighted averages.** A C++ engine weights each reading by how long it lasted. For Maria, the plain average of her A1c readings is 7.77%, but the time-weighted average is 7.39%: she was tested every month while her numbers were bad, which pulls the plain average up.
 - **Honest about missing data.** With fewer than 3 readings, the site says "Not enough history yet" instead of showing a misleading number.
 - **Live heart rate.** Connect a Bluetooth heart-rate strap in Chrome or Edge, or press Simulate. Readings are saved on the server, and every 2 seconds the engine cleans the signal and recalculates the average.
-- **Heart-rate recovery.** Do about 30 seconds of exercise and stand still. The engine finds the peak by itself and fits a recovery curve to the fall, reporting the drop in the first minute (HRR₆₀) and the recovery time constant τ with error bars. A slow drop after exercise is a known cardiovascular risk marker (Cole et al., *NEJM*, 1999).
-- **Find providers.** Search by specialty, zip code and distance, and filter by Medicare.
+- **Heart-rate recovery.** Follow the fixed test on the Live page (stand still 1 minute, 30 squats in 45 seconds to an on-screen pacer, stand still 2 minutes). The engine finds the peak by itself and fits a recovery curve to the fall, reporting the drop in the first minute (HRR₆₀) and the recovery time constant τ with error bars. A slow drop after exercise is a known cardiovascular risk marker (Cole et al., *NEJM*, 1999).
+- **Fitness estimate.** After a recovery, the Live page estimates VO2 max (aerobic fitness) with an 80% range, from age, sex, BMI and the engine's recovery numbers. A model trained on 847 real maximal treadmill tests (PhysioNet) does this. Next to it, the page shows what age, sex and BMI alone say, percentiles among the people in that dataset, and the trend of your recovery over sessions. It's an estimate for education, not a diagnosis. See [the model card](analysis/README.md#model-card-vo2-max-estimate).
+- **Find providers.** Search by specialty, zip code and distance, and filter by Medicare. A link such as `/providers?specialty=cardiology` opens the search already filtered.
 - **Privacy.** Every read of your records appears in an access log, and you can download all your data as JSON. Patient IDs never appear in URLs: the server works out the patient from the session cookie.
 
 | | |
@@ -39,6 +40,7 @@ The demo runs on a free server that sleeps when nobody uses it, so **the first l
 | Server | Python, FastAPI |
 | Engine | C++20, CMake, nanobind, NumPy |
 | Database | SQL ([SQLite or PostgreSQL](database/README.md#run-the-demo-on-postgresql)) |
+| Analysis | Python, pandas, scikit-learn, Jupyter (offline only: the website reads two small JSON files) |
 | Hosting | Docker, Render |
 
 ## How the parts connect
@@ -61,6 +63,25 @@ The website asks the backend for data. The backend gets it from the database, ca
 
 The engine is tested in C++ (Catch2, also under AddressSanitizer and UndefinedBehaviorSanitizer) and in Python, against SciPy. The curve fit lands on the same minimum as SciPy's `curve_fit`. Its error bars contain the true value about 95% of the time on clean simulated data, but a simulation study with realistic band behaviour measured only 63% (single-exponential recoveries) and 33% (two-phase ones), so they are too narrow for now. The engine also refuses a result when the readings fall faster than a heart can slow down (a band that moved during push-ups). See [engine/README.md](engine/README.md#heart-rate-recovery).
 
+## The fitness model (data science)
+
+**Question:** do the recovery numbers our engine measures (HRR₆₀ and τ) improve an estimate of fitness (VO2 max) beyond age, sex and BMI?
+
+**Data:** 992 maximal treadmill tests with heart rate and breath-by-breath oxygen uptake (Mongin et al., PhysioNet, 2021). We ran our C++ engine on every real recovery, exactly as the live page does, and kept the 847 tests (746 people) where it measured from the real end of the effort.
+
+**Result** (5-fold cross-validation grouped by person, so nobody is in both training and test data):
+
+| Model | Typical error (MAE, mL/kg/min) | R² |
+|---|---|---|
+| Guess the average | 6.98 | −0.01 |
+| Age, sex, BMI | 5.58 | 0.32 |
+| **+ HRR₆₀ and τ (shipped)** | **5.42** | **0.36** |
+| Random forest, same features | 5.62 | 0.32 |
+
+The recovery features help, **but only a little** (3% less error, consistent across 100 reshuffled folds). The 80% range held the true value 80.3% of the time on people the model never saw. The big limit: the model learned from maximal runs, and the app uses 30 squats. A squat recovery is much faster than anything in the data, and how hard you squat moves the estimate about as much as its whole error. So the app always shows the range, shows the age/sex/BMI estimate next to it, uses one fixed test protocol, and puts the trend over your own sessions first. The full model card, with its limits and what it must not be used for, is in [analysis/README.md](analysis/README.md#model-card-vo2-max-estimate).
+
+The model files are derived from the dataset and are under **CC BY-NC-SA 4.0** (non-commercial, with citation), unlike the rest of MedAid (MIT).
+
 ## Background and references
 
 **Why heart-rate recovery.** After exercise the heart slows down as the vagus nerve switches back on. In about 2,400 adults, a fall of 12 bpm or less in the first minute after a treadmill test predicted higher mortality (Cole et al., 1999), and a later meta-analysis confirmed the link (Qiu et al., 2017). Imai et al. (1994) measured the *time constant* of the fall instead of a single difference, and found it faster in athletes and slower in heart failure. That time constant is the τ the engine fits.
@@ -75,6 +96,8 @@ The engine is tested in C++ (Catch2, also under AddressSanitizer and UndefinedBe
 6. Hampel FR. The influence curve and its role in robust estimation. *J Am Stat Assoc.* 1974;69:383–393. [doi:10.1080/01621459.1974.10482962](https://doi.org/10.1080/01621459.1974.10482962)
 7. Levenberg K. A method for the solution of certain non-linear problems in least squares. *Q Appl Math.* 1944;2:164–168. [doi:10.1090/qam/10666](https://doi.org/10.1090/qam/10666)
 8. Marquardt DW. An algorithm for least-squares estimation of nonlinear parameters. *J Soc Ind Appl Math.* 1963;11:431–441. [doi:10.1137/0111030](https://doi.org/10.1137/0111030)
+9. Mongin D, García Romero J, Alvero Cruz JR. Treadmill Maximal Exercise Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga (version 1.0.1). *PhysioNet*, 2021. [doi:10.13026/7ezk-j442](https://doi.org/10.13026/7ezk-j442)
+10. Sartor F, Bonato M, Papini G, et al. A 45-second self-test for cardiorespiratory fitness: heart rate-based estimation in healthy individuals. *PLoS One.* 2016;11:e0168154. [doi:10.1371/journal.pone.0168154](https://doi.org/10.1371/journal.pone.0168154)
 
 ## Run it yourself
 
