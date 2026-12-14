@@ -1,0 +1,75 @@
+{
+  "format_version": 1,
+  "placeholder": true,
+  "placeholder_note": "PLACEHOLDER: every number in this file is invented so the app can be built before the model is trained. Replace this file with the output of analysis/pipeline/build_model.py. Never present these numbers as results.",
+  "target": {
+    "name": "vo2max",
+    "unit": "mL/kg/min",
+    "definition": "Highest 30-second average of VO2 during the effort, divided by body weight"
+  },
+  "dataset": {
+    "title": "Treadmill Maximal Exercise Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga",
+    "version": "1.0.1",
+    "doi": "https://doi.org/10.13026/7ezk-j442",
+    "citation": "Mongin D, García Romero J, Alvero Cruz JR. Treadmill Maximal Exercise Tests from the Exercise Physiology and Human Performance Lab of the University of Malaga (version 1.0.1). PhysioNet, 2021. https://doi.org/10.13026/7ezk-j442",
+    "license": "CC BY-NC-SA 4.0",
+    "license_note": "Derived data, CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/): computed from the dataset above. Non-commercial use only, with this citation.",
+    "n_tests": 0,
+    "n_people": 0
+  },
+  "trained_on": "2000-01-01",
+  "random_seed": 8,
+  "features": {
+    "age": {"unit": "years", "description": "Age on the day of the test"},
+    "sex_female": {"unit": null, "description": "1 for female, 0 for male, as recorded in the dataset"},
+    "bmi": {"unit": "kg/m²", "description": "Weight / height², from the profile"},
+    "hrr60": {"unit": "bpm", "description": "Measured drop in the first 60 s (engine hrr_observed); the curve value (engine hrr) when no reading is near 60 s"},
+    "tau": {"unit": "s", "description": "Recovery time constant from the engine's curve fit"}
+  },
+  "models": {
+    "with_recovery": {
+      "kind": "linear",
+      "description": "PLACEHOLDER linear model on age, sex, BMI, HRR60 and tau",
+      "features": ["age", "sex_female", "bmi", "hrr60", "tau"],
+      "center": {"age": 29.0, "sex_female": 0.15, "bmi": 24.0, "hrr60": 33.0, "tau": 125.0},
+      "scale": {"age": 10.0, "sex_female": 0.36, "bmi": 3.0, "hrr60": 9.0, "tau": 75.0},
+      "intercept": 47.0,
+      "coefficients": {"age": -0.8, "sex_female": -3.5, "bmi": -2.6, "hrr60": 2.0, "tau": -0.8},
+      "training_range": {"age": [10.0, 63.0], "sex_female": [0, 1], "bmi": [17.0, 43.0], "hrr60": [11.0, 65.0], "tau": [20.0, 590.0]},
+      "interval": {"level": 0.8, "lower": -8.0, "upper": 8.0, "method": "PLACEHOLDER"},
+      "interval_by_sex": {
+        "female": {"lower": -9.0, "upper": 9.0},
+        "male": {"lower": -8.0, "upper": 8.0}
+      },
+      "cv": {
+        "folds": 5,
+        "grouped_by": "participant",
+        "n_tests": 0,
+        "mae": {"mean": 6.0, "sd": 0.3},
+        "rmse": {"mean": 7.6, "sd": 0.4},
+        "r2": {"mean": 0.25, "sd": 0.05},
+        "interval_coverage": {"mean": 0.8, "sd": 0.03}
+      }
+    },
+    "non_exercise": {
+      "kind": "linear",
+      "description": "PLACEHOLDER linear model on age, sex and BMI only",
+      "features": ["age", "sex_female", "bmi"],
+      "center": {"age": 29.0, "sex_female": 0.15, "bmi": 24.0},
+      "scale": {"age": 10.0, "sex_female": 0.36, "bmi": 3.0},
+      "intercept": 47.0,
+      "coefficients": {"age": -0.9, "sex_female": -3.6, "bmi": -2.8},
+      "training_range": {"age": [10.0, 63.0], "sex_female": [0, 1], "bmi": [17.0, 43.0]},
+      "interval": {"level": 0.8, "lower": -9.0, "upper": 9.0, "method": "PLACEHOLDER"},
+      "cv": {
+        "folds": 5,
+        "grouped_by": "participant",
+        "n_tests": 0,
+        "mae": {"mean": 6.5, "sd": 0.3},
+        "rmse": {"mean": 8.2, "sd": 0.4},
+        "r2": {"mean": 0.15, "sd": 0.05},
+        "interval_coverage": {"mean": 0.8, "sd": 0.03}
+      }
+    }
+  }
+}

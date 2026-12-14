@@ -21,6 +21,7 @@ import os
 import random
 import secrets
 import sqlite3
+import sys
 import uuid
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -31,7 +32,7 @@ MIGRATIONS = ROOT / "migrations"
 DEFAULT_DB = Path(os.getenv("MEDAID_DB", ROOT / "output" / "medaid.db"))
 SEED_TABLES = (
     "patients", "users", "observations", "encounters", "specialties",
-    "zip_codes", "providers", "provider_insurance",
+    "zip_codes", "providers", "provider_insurance", "fitness_profiles", "recovery_sessions",
 )
 
 rng = random.Random(8)  # fixed seed, so every teammate gets the same demo data
@@ -206,6 +207,51 @@ def make_providers(n: int = 36):
     return providers, insurance
 
 
+# ---------------------------------------------------------------- fitness demo
+
+# A history of heart-rate recovery results for James, so the trend chart on the live page has
+# something to show. SYNTHETIC, labeled source="demo": no real session produced these numbers.
+# They use their own random generator, so the patients, labs and providers above stay exactly
+# as before.
+DEMO_FITNESS_PATIENT = 1  # James
+DEMO_HEIGHT_CM = 178.0
+DEMO_SESSIONS = 8  # one a week, the last on HISTORY_END
+
+
+def demo_recovery_sessions(patient_id: str, birth_date: str, sex: str, weight_kg: float) -> list[tuple]:
+    """Weekly squat tests over two months in which the recovery gets a little faster: the time
+    constant tau falls from about 64 to 46 s, so the drop in the first minute rises. Each value
+    follows the engine's curve, HRR60 = A * (1 - exp(-60 / tau)), plus noise."""
+    import math
+
+    sys.path.insert(0, str(ROOT.parent / "backend"))
+    from app.services import fitness_model  # the same model the backend serves
+
+    model = fitness_model.load_model(fitness_model.MODEL_PATH)
+    version = "placeholder" if model.get("placeholder") else model["trained_on"]
+    demo_rng = random.Random(2026)
+    rows = []
+    for k in range(DEMO_SESSIONS):
+        day = HISTORY_END - timedelta(days=7 * (DEMO_SESSIONS - 1 - k))
+        peak_at = datetime(day.year, day.month, day.day, 18, 30, demo_rng.randint(0, 59), tzinfo=timezone.utc)
+        tau = 64 - 18 * k / (DEMO_SESSIONS - 1) + demo_rng.gauss(0, 2.5)
+        rest = 78 + demo_rng.gauss(0, 2)
+        amplitude = 42 + demo_rng.gauss(0, 2.5)
+        hrr60 = amplitude * (1 - math.exp(-60 / tau)) + demo_rng.gauss(0, 1.2)
+        values = {"age": (day - date.fromisoformat(birth_date)).days / 365.25,
+                  "sex_female": 1.0 if sex == "female" else 0.0,
+                  "bmi": weight_kg / (DEMO_HEIGHT_CM / 100) ** 2, "hrr60": hrr60, "tau": tau}
+        e = fitness_model.estimate(model, "with_recovery", values, sex)
+        rows.append((
+            str(uuid.UUID(int=demo_rng.getrandbits(128), version=4)), patient_id,
+            peak_at.strftime("%Y-%m-%dT%H:%M:%S.000Z"), peak_at.strftime("%Y-%m-%dT%H:%M:%SZ"), "demo",
+            round(rest + amplitude, 1), round(hrr60, 1), "measured", round(tau, 1),
+            round(abs(demo_rng.gauss(4, 1)) + 1, 1), round(rest, 1), round(demo_rng.uniform(0.95, 0.99), 3),
+            demo_rng.randint(150, 180), "ok", e["estimate"], e["low"], e["high"], version,
+        ))
+    return rows
+
+
 # ---------------------------------------------------------------- build
 
 
@@ -248,6 +294,16 @@ def build(db_path: Path) -> None:
     providers, insurance = make_providers()
     con.executemany("INSERT INTO providers VALUES (?,?,?,?,?,?,?,?,?,?,?,?)", providers)
     con.executemany("INSERT INTO provider_insurance VALUES (?,?,?,?)", insurance)
+
+    # James's height, weight (his latest body-weight lab) and synthetic recovery history.
+    first, last, birth, sex, *_ = PATIENTS[DEMO_FITNESS_PATIENT]
+    james = patient_ids[DEMO_FITNESS_PATIENT]
+    weight = con.execute("""SELECT value FROM observations WHERE patient_id = ? AND code = '29463-7'
+                            ORDER BY effective_date DESC LIMIT 1""", (james,)).fetchone()[0]
+    con.execute("INSERT INTO fitness_profiles VALUES (?,?,?,?,?,?)",
+                (james, None, None, DEMO_HEIGHT_CM, weight, now))
+    sessions = demo_recovery_sessions(james, birth, sex, weight)
+    con.executemany(f"INSERT INTO recovery_sessions VALUES ({','.join('?' * 18)})", sessions)
     con.commit()
     con.close()
 
@@ -255,6 +311,7 @@ def build(db_path: Path) -> None:
     print(f"  {len(PATIENTS)} patients, {obs_count} observations, {enc_count} encounters, "
           f"{len(providers)} providers")
     print(f"  Demo logins: {', '.join(e for e, _ in DEMO_ACCOUNTS)} (password: {DEMO_PASSWORD})")
+    print(f"  {len(sessions)} demo recovery sessions for {first} {last} (synthetic, source \"demo\")")
 
 
 def seed_postgres(database_url: str) -> bool:

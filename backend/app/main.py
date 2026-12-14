@@ -11,7 +11,7 @@ from fastapi import APIRouter, FastAPI
 from fastapi.responses import FileResponse
 
 from .core import config, errors
-from .routers import auth, live, me, providers
+from .routers import auth, fitness, live, me, providers
 
 logging.basicConfig(level=logging.INFO)
 
@@ -33,6 +33,7 @@ def health():
 api.include_router(auth.router)
 api.include_router(me.router)
 api.include_router(live.router)
+api.include_router(fitness.router)
 api.include_router(providers.router)
 app.include_router(api)
 

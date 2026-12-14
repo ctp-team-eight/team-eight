@@ -177,12 +177,15 @@ This is a starting list. The owner of each area can change the details by PR.
 | `POST /auth/login` | Start a session |
 | `POST /auth/logout` | End a session |
 | `GET /me` | The current patient's profile |
+| `PATCH /me` | Update birth date, sex, height and weight for the fitness estimate ([fitness-api.md](fitness-api.md)) |
 | `DELETE /me` | Delete the account |
 | `GET /me/observations?code=&from_date=&to_date=` | Lab and vital sign history |
 | `GET /me/encounters` | Visit history |
 | `GET /me/analytics/exposure?code=` | Cumulative exposure and time-weighted average |
 | `GET /me/access-log` | Who accessed this patient's data |
 | `GET /me/export` | Download this patient's data |
+| `GET /me/fitness` | Fitness estimate from heart-rate recovery: VO2 max with its range, percentiles, trend, recommendations ([fitness-api.md](fitness-api.md)) |
+| `GET /me/recovery-sessions` | Saved heart-rate recovery results, newest first |
 | `GET /providers?specialty=&zip=&radius_miles=&accepts_medicare=` | Search for providers |
 | `GET /providers/{npi}` | Provider profile |
 | `GET /specialties` | Specialty list for the search filter |

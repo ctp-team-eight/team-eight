@@ -1,0 +1,10 @@
+# Analysis only: the website doesn't need any of this. Install from the analysis/ folder:
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+numpy>=2.0
+pandas>=2.2
+matplotlib>=3.9
+scikit-learn>=1.5
+jupyter>=1.0
+nbconvert>=7.0
+# The C++ engine, installed from this repo (pip resolves the path from the current folder):
+-e ../engine

@@ -10,19 +10,23 @@ from ..core import config
 from ..core.db import Database, get_db
 from ..core.deps import CurrentPatient, current_patient
 from ..schemas.models import (
-    AccessLogEntry, Encounter, Exposure, Observation, ObservationType, Page, Profile, YearlyAverages,
+    AccessLogEntry, Encounter, Exposure, Observation, ObservationType, Page, Profile, ProfileUpdate,
+    YearlyAverages,
 )
-from ..services import access_log, analytics
+from ..services import access_log, analytics, fitness
 
 router = APIRouter(prefix="/me", tags=["me"])
 
 
 def load_profile(db: Database, patient_id: str, email: str) -> dict:
     row = db.execute(
-        "SELECT first_name, last_name, birth_date, sex, zip FROM patients WHERE id = ?",
+        "SELECT first_name, last_name, zip FROM patients WHERE id = ?",
         (patient_id,),
     ).fetchone()
-    return {"email": email, **dict(row)}
+    # Birth date and sex as the patient entered them if they did, else from the record; height
+    # and weight for the fitness estimate.
+    body = fitness.profile(db, patient_id)
+    return {"email": email, **dict(row), **body}
 
 
 @router.get("", response_model=Profile)
@@ -31,11 +35,24 @@ def get_me(me: CurrentPatient = Depends(current_patient), db: Database = Depends
     return load_profile(db, me.patient_id, me.email)
 
 
+@router.patch("", response_model=Profile)
+def update_me(body: ProfileUpdate, me: CurrentPatient = Depends(current_patient),
+              db: Database = Depends(get_db)):
+    changes = body.model_dump(exclude_unset=True)
+    if "birth_date" in changes and changes["birth_date"] is not None:
+        changes["birth_date"] = changes["birth_date"].isoformat()
+    if changes:
+        fitness.update_profile(db, me.patient_id, changes)
+    access_log.record(db, me.patient_id, "profile (updated)")
+    return load_profile(db, me.patient_id, me.email)
+
+
 @router.delete("", status_code=204)
 def delete_me(me: CurrentPatient = Depends(current_patient), db: Database = Depends(get_db)):
-    # Removes the login, its history and any live readings. The synthetic records stay, unclaimed.
-    db.execute("DELETE FROM access_log WHERE patient_id = ?", (me.patient_id,))
-    db.execute("DELETE FROM live_readings WHERE patient_id = ?", (me.patient_id,))
+    # Removes the login, its history, live readings, recovery results and anything the patient
+    # entered. The synthetic records stay, unclaimed, exactly as they were seeded.
+    for table in ("access_log", "live_readings", "recovery_sessions", "fitness_profiles"):
+        db.execute(f"DELETE FROM {table} WHERE patient_id = ?", (me.patient_id,))
     db.execute("DELETE FROM users WHERE id = ?", (me.user_id,))
     resp = Response(status_code=204)
     resp.delete_cookie(config.SESSION_COOKIE, path="/")
@@ -154,7 +171,9 @@ def export(me: CurrentPatient = Depends(current_patient), db: Database = Depends
         "live_readings": [dict(r) for r in db.execute(
             """SELECT recorded_at, bpm, source FROM live_readings
                WHERE patient_id = ? ORDER BY recorded_at""", (me.patient_id,))],
-        "note": "Synthetic data generated for the MedAid demo.",
+        "recovery_sessions": [fitness.session_out(r) for r in fitness.all_sessions(db, me.patient_id)],
+        "note": ("Synthetic data generated for the MedAid demo. Recovery sessions with source "
+                 "\"demo\" are synthetic too; fitness estimates are educational, not a diagnosis."),
     }
     access_log.record(db, me.patient_id, "export")
     return Response(

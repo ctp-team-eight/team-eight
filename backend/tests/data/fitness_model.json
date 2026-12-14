@@ -1,0 +1,199 @@
+{
+ "format_version": 1,
+ "placeholder": false,
+ "target": {
+  "name": "vo2max",
+  "unit": "mL/kg/min",
+  "definition": "test target"
+ },
+ "dataset": {
+  "title": "test",
+  "version": "1.0.1",
+  "doi": "https://doi.org/10.13026/7ezk-j442",
+  "citation": "Test citation",
+  "license": "CC BY-NC-SA 4.0",
+  "license_note": "Derived data, CC BY-NC-SA 4.0",
+  "n_tests": 100,
+  "n_people": 90
+ },
+ "trained_on": "2026-12-01",
+ "random_seed": 8,
+ "features": {
+  "age": {
+   "unit": null,
+   "description": "age"
+  },
+  "sex_female": {
+   "unit": null,
+   "description": "sex_female"
+  },
+  "bmi": {
+   "unit": null,
+   "description": "bmi"
+  },
+  "hrr60": {
+   "unit": null,
+   "description": "hrr60"
+  },
+  "tau": {
+   "unit": null,
+   "description": "tau"
+  }
+ },
+ "models": {
+  "with_recovery": {
+   "kind": "linear",
+   "description": "test model",
+   "features": [
+    "age",
+    "sex_female",
+    "bmi",
+    "hrr60",
+    "tau"
+   ],
+   "center": {
+    "age": 0.0,
+    "sex_female": 0.0,
+    "bmi": 0.0,
+    "hrr60": 0.0,
+    "tau": 0.0
+   },
+   "scale": {
+    "age": 1.0,
+    "sex_female": 1.0,
+    "bmi": 1.0,
+    "hrr60": 1.0,
+    "tau": 1.0
+   },
+   "intercept": 40.0,
+   "coefficients": {
+    "age": -0.1,
+    "sex_female": -5.0,
+    "bmi": -0.5,
+    "hrr60": 0.3,
+    "tau": -0.02
+   },
+   "training_range": {
+    "age": [
+     10,
+     70
+    ],
+    "sex_female": [
+     0,
+     1
+    ],
+    "bmi": [
+     15,
+     45
+    ],
+    "hrr60": [
+     5,
+     80
+    ],
+    "tau": [
+     20,
+     300
+    ]
+   },
+   "interval": {
+    "level": 0.8,
+    "lower": -5.0,
+    "upper": 6.0,
+    "method": "test"
+   },
+   "cv": {
+    "folds": 5,
+    "grouped_by": "participant",
+    "n_tests": 100,
+    "mae": {
+     "mean": 6.0,
+     "sd": 0.5
+    },
+    "rmse": {
+     "mean": 7.5,
+     "sd": 0.5
+    },
+    "r2": {
+     "mean": 0.3,
+     "sd": 0.05
+    },
+    "interval_coverage": {
+     "mean": 0.81,
+     "sd": 0.02
+    }
+   },
+   "interval_by_sex": {
+    "female": {
+     "lower": -7.0,
+     "upper": 8.0
+    }
+   }
+  },
+  "non_exercise": {
+   "kind": "linear",
+   "description": "test model",
+   "features": [
+    "age",
+    "sex_female",
+    "bmi"
+   ],
+   "center": {
+    "age": 0.0,
+    "sex_female": 0.0,
+    "bmi": 0.0
+   },
+   "scale": {
+    "age": 1.0,
+    "sex_female": 1.0,
+    "bmi": 1.0
+   },
+   "intercept": 40.0,
+   "coefficients": {
+    "age": -0.1,
+    "sex_female": -5.0,
+    "bmi": -0.5
+   },
+   "training_range": {
+    "age": [
+     10,
+     70
+    ],
+    "sex_female": [
+     0,
+     1
+    ],
+    "bmi": [
+     15,
+     45
+    ]
+   },
+   "interval": {
+    "level": 0.8,
+    "lower": -6.0,
+    "upper": 6.0,
+    "method": "test"
+   },
+   "cv": {
+    "folds": 5,
+    "grouped_by": "participant",
+    "n_tests": 100,
+    "mae": {
+     "mean": 6.0,
+     "sd": 0.5
+    },
+    "rmse": {
+     "mean": 7.5,
+     "sd": 0.5
+    },
+    "r2": {
+     "mean": 0.3,
+     "sd": 0.05
+    },
+    "interval_coverage": {
+     "mean": 0.81,
+     "sd": 0.02
+    }
+   }
+  }
+ }
+}

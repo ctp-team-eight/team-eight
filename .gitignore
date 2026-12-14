@@ -4,4 +4,10 @@ __pycache__/
 .pytest_cache/
 *.pyc
 study_out*/
+<<<<<<< HEAD
 node_modules
+=======
+# PhysioNet dataset: never commit the raw files or per-person tables derived from them
+analysis/data/raw/
+analysis/data/processed/
+>>>>>>> origin/fitness-pipeline
